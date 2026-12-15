@@ -343,10 +343,11 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 .nb-logo .word { font-weight: 800; font-size: 1.35rem; letter-spacing: .18em; color: var(--ink); }
 
 .nb-stat { border: 2px solid var(--ink); box-shadow: 5px 5px 0 var(--ink);
-    padding: 14px 16px; margin-bottom: 14px; min-height: 120px; }
-.nb-stat .icon { display:inline-block; width:34px; height:34px; line-height:34px;
-    text-align:center; background: var(--white); border:2px solid var(--ink);
-    font-weight:800; margin-bottom:6px; }
+    padding: 14px 16px; margin: 0 7px 16px 2px; min-height: 120px; }
+.nb-stat .icon { display:flex; align-items:center; justify-content:center;
+    width:34px; height:34px; line-height:1; background: var(--white);
+    border:2px solid var(--ink); font-weight:800; font-size:1.05rem;
+    margin-bottom:8px; }
 .nb-stat .title { font-weight:700; font-size:.82rem; }
 .nb-stat .value { font-weight:800; font-size:1.7rem; }
 .nb-stat .detail { font-size:.78rem; opacity:.82; }
@@ -373,6 +374,85 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 .nb-cal td.cell { border:2px solid var(--white); }
 .nb-cal td.today { background: var(--yellow); border:2px solid var(--ink); font-weight:800; }
 .nb-cal td.marked { background: var(--pink); border:2px solid var(--ink); font-weight:800; }
+
+/* ============ TEMA-PROOF: teks selalu terbaca di Light maupun Dark ============ */
+[data-testid="stAppViewContainer"] { color-scheme: light; }
+
+header[data-testid="stHeader"] { background: var(--bg); }
+header[data-testid="stHeader"] *,
+header[data-testid="stHeader"] svg { color: var(--ink) !important; fill: var(--ink) !important; }
+[data-testid="stToolbar"] { color: var(--ink) !important; }
+
+/* Label widget bawaan (EMAIL, PASSWORD, NAMA LENGKAP, dst) */
+[data-testid="stWidgetLabel"] p,
+[data-testid="stWidgetLabel"] label,
+label[data-testid="stWidgetLabel"] { color: var(--ink) !important; font-weight: 700; }
+
+/* Teks isi halaman (termasuk judul di dalam markdown) */
+[data-testid="stMarkdownContainer"] { color: var(--ink) !important; }
+[data-testid="stMarkdownContainer"] p,
+[data-testid="stMarkdownContainer"] li,
+[data-testid="stMarkdownContainer"] a,
+[data-testid="stMarkdownContainer"] h1,
+[data-testid="stMarkdownContainer"] h2,
+[data-testid="stMarkdownContainer"] h3,
+[data-testid="stMarkdownContainer"] h4,
+[data-testid="stMarkdownContainer"] h5,
+[data-testid="stMarkdownContainer"] h6,
+[data-testid="stMarkdownContainer"] th,
+[data-testid="stMarkdownContainer"] td,
+[data-testid="stMarkdownContainer"] label { color: var(--ink) !important; }
+
+/* Teks kecil / caption bawaan Streamlit */
+[data-testid="stCaptionContainer"] { color: var(--muted) !important; }
+[data-testid="stCaptionContainer"] p,
+[data-testid="stCaptionContainer"] span { color: var(--muted) !important; }
+
+/* Popover sidebar (Notifikasi) & panelnya */
+[data-testid="stPopoverButton"] {
+    background: var(--white) !important;
+    border: 2px solid var(--ink) !important;
+    border-radius: 0 !important;
+    box-shadow: 3px 3px 0 var(--ink) !important;
+    font-weight: 700;
+}
+[data-testid="stPopoverButton"] * { color: var(--ink) !important; fill: var(--ink) !important; }
+[data-testid="stPopoverBody"] {
+    background: var(--white) !important;
+    border: 2px solid var(--ink) !important;
+    border-radius: 0 !important;
+}
+[data-testid="stPopoverBody"] * { color: var(--ink) !important; }
+
+/* Sidebar selalu gelap di atas latar terang */
+section[data-testid="stSidebar"] * { color: var(--ink) !important; }
+
+/* Komponen neo-brutalism kita */
+.nb-h1, .nb-logo .word, .nb-stat *, .nb-card *,
+.nb-badge, .nb-hbar-wrap *, .nb-cal td { color: var(--ink) !important; }
+.nb-stat .detail { opacity: 1; }
+.nb-eyebrow, .nb-sub, .nb-cal th,
+.nb-card .nb-eyebrow, .nb-card .nb-sub { color: var(--muted) !important; }
+
+/* Kartu stat: bayangan tebal tidak terpotong kolom */
+[data-testid="stColumn"], [data-testid="column"] { overflow: visible !important; }
+
+/* Progress bar terlihat jelas di latar krem (lapis dasar putih, isian ink) */
+[data-testid="stProgress"] [data-baseweb="progress-bar"] > div,
+[data-testid="stProgress"] div[role="progressbar"] > div {
+    background: var(--white) !important;
+    border: 2px solid var(--ink) !important;
+}
+[data-testid="stProgress"] [data-baseweb="progress-bar"] > div > div,
+[data-testid="stProgress"] div[role="progressbar"] > div > div {
+    background: var(--white) !important;
+    overflow: hidden !important;
+}
+[data-testid="stProgress"] [data-baseweb="progress-bar"] > div > div > div,
+[data-testid="stProgress"] div[role="progressbar"] > div > div > div,
+[data-testid="stProgress"] [data-baseweb="progress-bar"] > div > div > * {
+    background: var(--ink) !important;
+}
 """
 
 
@@ -500,11 +580,12 @@ def line_chart(values):
                           stroke=INK, strokeWidth=2)
     chart = (
         (line + pts)
-        .properties(height=220)
-        .configure_view(strokeWidth=0)
+        .properties(height=220, background=C["white"])
+        .configure(background=C["white"])
+        .configure_view(fill=C["white"], strokeWidth=0)
         .configure_axis(grid=True, gridColor="#CFC8B8", domainColor=INK)
     )
-    st.altair_chart(chart, use_container_width=True)
+    st.altair_chart(chart, use_container_width=True, theme=None)
 
 
 def donut_chart(rec, mid, low, total):
@@ -532,8 +613,9 @@ def donut_chart(rec, mid, low, total):
             legend=alt.Legend(title=None, labelColor=INK),
         ),
         tooltip=["Kategori", "Jumlah"],
-    ).properties(height=240)
-    st.altair_chart(chart, use_container_width=True)
+    ).properties(height=240, background=C["white"]).configure(
+        background=C["white"])
+    st.altair_chart(chart, use_container_width=True, theme=None)
     st.markdown(
         f"<div style='text-align:center;font-weight:800;font-size:1.4rem;'>"
         f"{total} simulasi</div>",
@@ -626,7 +708,7 @@ def show_welcome():
 def show_login(db):
     _, mid, _ = st.columns([1, 1.2, 1])
     with mid:
-        st.markdown(f'<div class="nb-card">{logo_html(36)}</div>',
+        st.markdown(f'<div class="nb-card">{logo_html(36, center=True)}</div>',
                     unsafe_allow_html=True)
         with st.form("login_form"):
             st.markdown(
@@ -913,7 +995,7 @@ def page_simulation(db):
             st.markdown("---")
             for label, color in [
                 ("75 - 100   Sangat direkomendasikan", C["mint"]),
-                ("55 - 74   Perlu pertimbangan", C["white"]),
+                ("55 - 74   Perlu pertimbangan", C["yellow"]),
                 ("0 - 54   Perlu persiapan", C["pink"]),
             ]:
                 st.markdown(badge(label, color) + "<br>", unsafe_allow_html=True)
