@@ -1,0 +1,55 @@
+# DECIDE — Simulator Keputusan Mahasiswa (Web)
+
+Aplikasi web untuk menganalisis **kesiapan mahasiswa** sebelum bergabung dalam
+organisasi kampus. Versi web ini merupakan konversi dari aplikasi desktop
+Tkinter `decide.py`, dibangun dengan **Streamlit** dan bergaya
+**neo-brutalism** (border hitam tebal, hard shadow, warna kuning/lavender/pink).
+
+## Fitur
+
+| Halaman | Isi |
+|---|---|
+| Welcome / Login / Register | Autentikasi (password di-hash SHA-256) |
+| Dashboard | Statistik, simulasi terbaru, grafik garis, donut distribusi, kalender, progress bar |
+| Simulasi | Form penilaian kesiapan → skor & rekomendasi |
+| Data Mahasiswa | Tambah / lihat / edit / hapus |
+| Riwayat | Tabel + filter + hapus + ekspor CSV |
+| Laporan | Statistik, distribusi rekomendasi, rata-rata per organisasi |
+| Pengaturan | Info versi & penyimpanan data |
+
+**Akun demo:** `demo@decide.com` / `demo123`
+
+## Rumus skor
+
+```
+score = min(waktu*3, 30) + {Ringan:30, Sedang:20, Berat:10}[beban]
+        + max(0, 25 - jam) + 15            # dibatasi 0..100
+>=75 Sangat direkomendasikan | >=55 Perlu pertimbangan | <55 Perlu persiapan
+```
+
+## Menjalankan lokal
+
+```bash
+pip install -r requirements.txt
+streamlit run decide_web.py
+```
+
+Buka http://localhost:8501.
+
+## Deploy ke Streamlit Community Cloud (link publik)
+
+Lihat berkas **PANDUAN_DEPLOY_STREAMLIT.md** untuk langkah demi langkah.
+Secara singkat:
+
+1. Upload berkas ini ke sebuah repositori GitHub.
+2. Buka https://share.streamlit.io → **New app**.
+3. Pilih repo, Branch `main`, **Main file path**: `decide_web.py`.
+4. Klik **Deploy** → dapat link `https://<nama>.streamlit.app`.
+
+## Penyimpanan data
+
+Data disimpan pada SQLite (`decide.db`). Pada Streamlit Cloud berkas ini
+bersifat **ephemeral** (bisa ter-reset saat restart/redeploy). Untuk
+penyimpanan permanen, ganti kelas `SQLiteDatabase` dengan basis data
+eksternal (mis. Postgres/Supabase) — antarmukanya sengaja dibuat mirip
+`MySQLDatabase` pada `decide.py`.
