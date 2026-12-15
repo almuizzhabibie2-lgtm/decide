@@ -368,12 +368,26 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 .nb-hbar { height:20px; border:2px solid var(--ink); background: var(--white); margin-top:4px; }
 .nb-hbar > span { display:block; height:100%; }
 
-.nb-cal table { border-collapse:collapse; width:100%; }
-.nb-cal th { font-weight:700; color: var(--muted); padding:4px 0; width:14.2%; font-size:.8rem; }
-.nb-cal td { text-align:center; padding:4px 0; width:14.2%; font-size:.8rem; }
-.nb-cal td.cell { border:2px solid var(--white); }
+.nb-cal table { border-collapse:separate; border-spacing:3px 3px;
+    table-layout:fixed; width:100%; }
+.nb-cal th { font-weight:700; color: var(--muted); padding:0 0 2px; font-size:.68rem;
+    letter-spacing:.08em; text-transform:uppercase; }
+.nb-cal td { box-sizing:border-box; text-align:center; vertical-align:middle;
+    padding:0; height:30px; font-size:.82rem; font-variant-numeric:tabular-nums;
+    border:1px solid rgba(18,18,18,.12); }
+.nb-cal td.blank { border-color: transparent; }
 .nb-cal td.today { background: var(--yellow); border:2px solid var(--ink); font-weight:800; }
 .nb-cal td.marked { background: var(--pink); border:2px solid var(--ink); font-weight:800; }
+
+/* Tombol navigasi bulan: kotak 34x34 dengan panah tepat di tengah */
+.st-key-cal_prev button, .st-key-cal_next button {
+    width:34px !important; height:34px; min-height:34px; padding:0 !important;
+    margin:0 auto; display:flex; align-items:center; justify-content:center;
+    box-shadow:3px 3px 0 var(--ink);
+}
+.st-key-cal_prev button p, .st-key-cal_next button p {
+    margin:0; width:100%; text-align:center; line-height:1; font-size:1.05rem;
+}
 
 /* ============ TEMA-PROOF: teks selalu terbaca di Light maupun Dark ============ */
 [data-testid="stAppViewContainer"] { color-scheme: light; }
@@ -630,7 +644,7 @@ def render_calendar(sims):
         if isinstance(d, datetime):
             marked[(d.year, d.month, d.day)] = True
 
-    head, nav = st.columns([2, 1])
+    head, nav = st.columns([3, 1], vertical_alignment="center")
     with head:
         st.markdown(
             f"<div style='font-weight:800;margin-top:4px;'>"
@@ -662,7 +676,7 @@ def render_calendar(sims):
         html.append("<tr>")
         for day in week:
             if day == 0:
-                html.append("<td></td>")
+                html.append('<td class="blank"></td>')
                 continue
             is_today = (day, st.session_state.cal_month,
                         st.session_state.cal_year) == (today.day, today.month,
@@ -766,7 +780,17 @@ def show_register(db):
             else:
                 ok, msg = db.register_user(nama.strip(), nim.strip(),
                                            email.strip().lower(), password)
-                st.success(msg + " Silakan login.") if ok else st.warning(msg)
+                # Wajib ditulis sebagai if/else (bukan ternary "A if ok else B"),
+                # karena magic Streamlit membungkus setiap expression-statement
+                # non-pemanggilan dengan __streamlitmagic__.transparent_write():
+                # nilai balik st.success()/st.warning() adalah objek
+                # DeltaGenerator, dan st.write(DeltaGenerator) otomatis memanggil
+                # st.help() (elements/write.py) sehingga panel dokumentasi
+                # "Creator of Delta protobuf messages" ikut tampil di aplikasi.
+                if ok:
+                    st.success(msg + " Silakan login.")
+                else:
+                    st.warning(msg)
         if st.button("← Kembali ke login", use_container_width=True):
             st.session_state.auth_page = "login"
             st.rerun()
