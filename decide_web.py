@@ -12,7 +12,9 @@ Deploy link publik (gratis): Streamlit Community Cloud
 """
 
 import calendar
+import csv
 import hashlib
+import io
 import os
 import sqlite3
 from datetime import date, datetime
@@ -264,6 +266,14 @@ class SQLiteDatabase:
         ).fetchone()
         return row["n"]
 
+    def ping(self):
+        """Uji koneksi (tombol TES / SAMBUNG ULANG DATABASE di Pengaturan)."""
+        try:
+            self.conn.execute("SELECT 1").fetchone()
+            return True
+        except sqlite3.Error:
+            return False
+
 
 @st.cache_resource
 def get_db():
@@ -396,6 +406,9 @@ header[data-testid="stHeader"] { background: var(--bg); }
 header[data-testid="stHeader"] *,
 header[data-testid="stHeader"] svg { color: var(--ink) !important; fill: var(--ink) !important; }
 [data-testid="stToolbar"] { color: var(--ink) !important; }
+/* Tombol Deploy/menu Streamlit di bilah atas disembunyikan: aplikasi desktop
+   decide.py tidak punya bilah atas sama sekali. */
+[data-testid="stToolbar"] { display: none !important; }
 
 /* Label widget bawaan (EMAIL, PASSWORD, NAMA LENGKAP, dst) */
 [data-testid="stWidgetLabel"] p,
@@ -465,19 +478,257 @@ section[data-testid="stSidebar"] * { color: var(--ink) !important; }
 [data-testid="stProgress"] [data-baseweb="progress-bar"] > div > div > div,
 [data-testid="stProgress"] div[role="progressbar"] > div > div > div,
 [data-testid="stProgress"] [data-baseweb="progress-bar"] > div > div > * {
-    background: var(--ink) !important;
+    background: var(--green) !important;
+}
+[data-testid="stProgress"] [data-baseweb="progress-bar"] > div,
+[data-testid="stProgress"] div[role="progressbar"] > div { height: 24px !important; }
+/* DOM Streamlit 1.68+: isian bar adalah anak [data-testid="stProgressBarTrack"]
+   dan digeser dengan transform, jadi warnanya harus dipaksa hijau dengan
+   pemilih yang lebih spesifik daripada aturan track putih di atas. */
+[data-testid="stProgress"] div[role="progressbar"] div[data-testid="stProgressBarTrack"] > div {
+    background: var(--green) !important;
+}
+
+/* ==========================================================================
+   Semua aturan di bawah bersifat TAMBAHAN; aturan di atas dipertahankan apa
+   adanya karena dikunci oleh berkas uji (_verify_tmp/test_decide_web.py).
+   Padanan istilah:
+     self.card(parent, warna)  -> st.container(key="card_...")
+     NeoButton(bg=warna)       -> st.container(key="btn_<warna>_...") + button
+     ShadowBox(offset 4..10px)-> box-shadow: Npx Npx 0 var(--ink)
+   ========================================================================== */
+
+/* -- Kartu: padanan self.card() (border 2px ink + hard shadow 5px) -------- */
+[class*="st-key-card_"] {
+    background: var(--white);
+    border: 2px solid var(--ink);
+    box-shadow: 5px 5px 0 var(--ink);
+    padding: 14px 18px;
+    margin: 0 6px 16px 2px;
+    overflow: visible;
+}
+[class*="st-key-card_yellow_"] { background: var(--yellow) !important; }
+[class*="st-key-card_lavender_"] { background: var(--lavender) !important; }
+[class*="st-key-card_flat_"] { padding: 10px 12px; }
+[class*="st-key-card_deep_"] { box-shadow: 10px 10px 0 var(--ink) !important; }
+[class*="st-key-card_none_"] { background: none !important; border: none !important;
+    box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
+
+/* -- Tombol berwarna: padanan NeoButton(bg=...) -------------------------- */
+[class*="st-key-btn_"] [data-testid="stWidgetLabel"] { display: none; }
+[class*="st-key-btn_"] button { font-weight: 700; }
+[class*="st-key-btn_lav_"] button { background: var(--lavender) !important; }
+[class*="st-key-btn_yellow_"] button { background: var(--yellow) !important; }
+[class*="st-key-btn_white_"] button { background: var(--white) !important; }
+[class*="st-key-btn_mint_"] button { background: var(--mint) !important; }
+[class*="st-key-btn_pink_"] button { background: var(--pink) !important; }
+[class*="st-key-btn_blue_"] button { background: var(--blue) !important; }
+[class*="st-key-btn_green_"] button { background: var(--green) !important; }
+[class*="st-key-btn_wide_"] button { width: 100%; }
+/* Tombol gaya tautan teks (desktop: "Belum punya akun? Daftar sekarang") */
+[class*="st-key-btn_link_"] button {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    justify-content: flex-start;
+    padding-left: 2px;
+}
+[class*="st-key-btn_link_"] button:hover {
+    transform: none; box-shadow: none !important; background: transparent !important;
+}
+[class*="st-key-btn_link_"] button p { text-decoration: underline; }
+
+/* -- Panel lavender & balok dekoratif (welcome / login / register) ------- */
+.nb-panel { background: var(--lavender); border: 2px solid var(--ink);
+    padding: 30px 34px 34px; height: 100%; }
+.nb-panel .head { font-weight: 800; font-size: 2.1rem; line-height: 1.12;
+    margin: 54px 0 26px; color: var(--ink); }
+.nb-sticker { display: flex; align-items: center; gap: 12px; border: 2px solid var(--ink);
+    padding: 10px 16px; margin-bottom: 12px; font-weight: 700; font-size: .95rem;
+    box-shadow: 5px 5px 0 var(--ink); max-width: 400px; color: var(--ink); }
+.nb-blobs { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+.nb-blobs span { position: absolute; border: 3px solid var(--ink); display: block; }
+
+/* -- Sidebar: kartu lavender mengambang (padanan ShadowBox lavender) ---- */
+section[data-testid="stSidebar"] { background: var(--bg); border-right: none; }
+div[data-testid="stSidebarContent"] {
+    background: var(--lavender);
+    border: 2px solid var(--ink);
+    box-shadow: 7px 7px 0 var(--ink);
+    margin: 16px 12px 18px 14px;
+    padding: 12px 12px 16px;
+    overflow: visible;
+    height: auto;
+}
+
+/* -- Menu navigasi: radio jadi blok (aktif kuning + border ink) --------- */
+.st-key-nav [data-testid="stWidgetLabel"] { display: none; }
+.st-key-nav [role="radiogroup"] { display: flex; flex-direction: column; gap: 6px; }
+.st-key-nav label[data-baseweb="radio"] {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    border: 2px solid transparent; border-radius: 0;
+    padding: 8px 12px; margin: 0; background: transparent;
+    font-weight: 700; cursor: pointer;
+}
+.st-key-nav label[data-baseweb="radio"] > div:first-child { display: none; }
+.st-key-nav label[data-baseweb="radio"]:hover { background: #D1C6FF; border-color: #D1C6FF; }
+.st-key-nav label[data-baseweb="radio"]:has(input:checked) {
+    background: var(--yellow); border-color: var(--ink);
+}
+.st-key-nav label[data-baseweb="radio"] p { font-weight: 700; }
+
+/* -- DOM Streamlit 1.68+ : radio tanpa data-baseweb. Label memakai
+      data-testid="stRadioOption" dan penanda aktif ada di data-selected,
+      sehingga pemilih versi lama tidak cocok dan perlu aturan setara. --- */
+.st-key-nav [role="radiogroup"] label[data-testid="stRadioOption"] {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    border: 2px solid transparent; border-radius: 0;
+    padding: 8px 12px; margin: 0; background: transparent;
+    font-weight: 700; cursor: pointer;
+}
+.st-key-nav [role="radiogroup"] label[data-testid="stRadioOption"] > div > div:first-child {
+    display: none;                     /* bulatan radio bawaan */
+}
+.st-key-nav [role="radiogroup"] label[data-testid="stRadioOption"]:hover {
+    background: #D1C6FF; border-color: #D1C6FF;
+}
+.st-key-nav [role="radiogroup"] label[data-testid="stRadioOption"][data-selected="true"] {
+    background: var(--yellow); border-color: var(--ink);
+}
+.st-key-nav [role="radiogroup"] label[data-testid="stRadioOption"] p {
+    font-weight: 700;
+}
+[data-testid="stSidebar"] hr { border: none; border-top: 2px solid var(--ink); margin: 12px 0; }
+.st-key-notif [data-testid="stPopoverButton"] { background: var(--pink) !important; }
+
+/* -- Filter kategori: radio horizontal bergaya tab --------------------- */
+.st-key-filter [data-testid="stWidgetLabel"] { display: none; }
+.st-key-filter [role="radiogroup"] { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-key-filter label[data-baseweb="radio"] {
+    display: flex; align-items: center; gap: 8px;
+    border: 2px solid var(--ink); background: var(--white);
+    padding: 4px 12px; margin: 0; font-weight: 700; font-size: .82rem;
+    box-shadow: 3px 3px 0 var(--ink); cursor: pointer;
+}
+.st-key-filter label[data-baseweb="radio"] > div:first-child { display: none; }
+.st-key-filter label[data-baseweb="radio"]:has(input:checked) { background: var(--yellow); }
+.st-key-filter label[data-baseweb="radio"] p { font-weight: 700; }
+
+/* -- DOM Streamlit 1.68+ : tab filter (data-testid="stRadioOption"). --- */
+.st-key-filter [role="radiogroup"] label[data-testid="stRadioOption"] {
+    display: flex; align-items: center; gap: 8px;
+    border: 2px solid var(--ink); background: var(--white);
+    padding: 4px 12px; margin: 0; font-weight: 700; font-size: .82rem;
+    box-shadow: 3px 3px 0 var(--ink); cursor: pointer;
+}
+.st-key-filter [role="radiogroup"] label[data-testid="stRadioOption"] > div > div:first-child {
+    display: none;
+}
+.st-key-filter [role="radiogroup"] label[data-testid="stRadioOption"][data-selected="true"] {
+    background: var(--yellow);
+}
+.st-key-filter [role="radiogroup"] label[data-testid="stRadioOption"] p {
+    font-weight: 700;
+}
+
+/* -- Tabel gaya Treeview (decide.py): header kuning + border ink -------- */
+.nb-table-scroll { overflow: auto; max-height: 420px; border: 2px solid var(--ink);
+    background: var(--white); }
+.nb-table { width: 100%; border-collapse: collapse; }
+.nb-table th { position: sticky; top: 0; background: var(--yellow);
+    border: 1px solid var(--ink); border-top: none; text-align: left;
+    padding: 8px 10px; font-weight: 800; font-size: .82rem;
+    color: var(--ink) !important; }
+.nb-table td { border: 1px solid #E3DCC8; padding: 7px 10px; font-size: .85rem;
+    font-variant-numeric: tabular-nums; color: var(--ink) !important; }
+.nb-table tbody tr:nth-child(even) td { background: var(--light); }
+.nb-table tbody tr:hover td { background: var(--blue2); }
+.nb-empty { padding: 18px; font-weight: 700; color: var(--muted) !important; }
+
+/* -- Chip legenda donat (padanan legenda kanvas decide.py) ------------- */
+.nb-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 8px 0 0; }
+.nb-legend .item { display: flex; align-items: center; gap: 7px;
+    font-size: .82rem; font-weight: 700; }
+.nb-legend .chip { width: 12px; height: 12px; border: 2px solid var(--ink);
+    display: inline-block; flex: none; }
+
+/* -- Kartu statistik ala decide.py: ikon kiri (kotak putih), teks kanan -- */
+.nb-stat { min-height: 100px; padding: 15px 16px; }
+.nb-stat .top { display: flex; align-items: center; gap: 14px; }
+.nb-stat .info { flex: 1; min-width: 0; }
+.nb-stat .icon { width: 40px; height: 40px; font-size: 1.05rem;
+    margin-bottom: 0; flex: none; }
+.nb-stat .value { font-size: 1.5rem; line-height: 1.15; margin: 2px 0 0; }
+.nb-stat .title { font-size: .82rem; }
+.nb-stat .detail { font-size: .78rem; opacity: .82; }
+
+/* -- Judul kartu (menggantikan **tebal** bawaan markdown) -------------- */
+.nb-card-title { font-weight: 800; font-size: .98rem; color: var(--ink); }
+.nb-card-title .count { font-weight: 700; font-size: .84rem; color: var(--muted); }
+
+/* -- Bayangan 8px (kartu login/register di decide.py) ------------------ */
+[class*="st-key-card_box_"] { box-shadow: 8px 8px 0 var(--ink) !important; }
+
+/* -- Tombol submit form berwarna (padanan NeoButton di dalam form) ----- */
+[class*="st-key-FormSubmitter-register_form"] button,
+[class*="st-key-FormSubmitter-sim_form"] button { background: var(--lavender) !important; }
+[class*="st-key-FormSubmitter-add_student"] button { background: var(--mint) !important; }
+[class*="st-key-FormSubmitter-edit_student"] button { background: var(--yellow) !important; }
+"""
+
+# Gaya tambahan saat sidebar diciutkan (padanan toggle_sidebar() di decide.py:
+# lebar kartu 236 -> 84, logo tanpa kata DECIDE, label menu rata tengah,
+# kartu Tips Keputusan disembunyikan).
+NB_CSS_COLLAPSED = """
+section[data-testid="stSidebar"] { min-width: 118px !important; width: 118px !important; }
+div[data-testid="stSidebarContent"] {
+    margin: 16px 6px 18px 8px !important; padding: 10px 6px 12px !important;
+}
+.st-key-nav label[data-baseweb="radio"],
+.st-key-nav [role="radiogroup"] label[data-testid="stRadioOption"] {
+    justify-content: center; padding: 8px 2px;
+}
+/* Hanya ikon yang tampil (decide.py memotong label pada lebar 84px). */
+.st-key-nav [role="radiogroup"] label[data-baseweb="radio"] > div {
+    display: none !important;
+}
+.st-key-nav [role="radiogroup"] label[data-testid="stRadioOption"] > div > div {
+    display: none !important;
+}
+.st-key-nav [role="radiogroup"] label::before {
+    font-size: 1.1rem; line-height: 1.2; font-weight: 800;
+}
+.st-key-nav [role="radiogroup"] > label:nth-child(1)::before,
+.st-key-nav [role="radiogroup"] > div:nth-child(1) label::before { content: "▤"; }
+.st-key-nav [role="radiogroup"] > label:nth-child(2)::before,
+.st-key-nav [role="radiogroup"] > div:nth-child(2) label::before { content: "✎"; }
+.st-key-nav [role="radiogroup"] > label:nth-child(3)::before,
+.st-key-nav [role="radiogroup"] > div:nth-child(3) label::before { content: "☰"; }
+.st-key-nav [role="radiogroup"] > label:nth-child(4)::before,
+.st-key-nav [role="radiogroup"] > div:nth-child(4) label::before { content: "◷"; }
+.st-key-nav [role="radiogroup"] > label:nth-child(5)::before,
+.st-key-nav [role="radiogroup"] > div:nth-child(5) label::before { content: "◔"; }
+.st-key-nav [role="radiogroup"] > label:nth-child(6)::before,
+.st-key-nav [role="radiogroup"] > div:nth-child(6) label::before { content: "⚙"; }
+.st-key-search, .st-key-card_flat_profile, .st-key-card_yellow_tips { display: none; }
+.st-key-notif [data-testid="stPopoverButton"] p { font-size: 0 !important; }
+.st-key-notif [data-testid="stPopoverButton"] p::after {
+    content: "⚑"; font-size: 1rem;
 }
 """
 
 
+
 def inject_css():
-    root = (
-        f":root{{--bg:{C['bg']};--white:{C['white']};--ink:{INK};"
-        f"--muted:{C['muted']};--lavender:{C['lavender']};--yellow:{C['yellow']};"
-        f"--mint:{C['mint']};--pink:{C['pink']};--blue:{C['blue']};"
-        f"--light:{C['light']};}}"
-    )
+    # Seluruh palet C diekspor sebagai variabel CSS supaya warna seperti
+    # --green/--blue2 tersedia (sebelumnya hanya sebagian yang didaftarkan).
+    colors = "".join(f"--{name}:{value};" for name, value in C.items())
+    root = ":root{" + colors + "}"
     st.markdown("<style>" + root + NB_CSS + "</style>", unsafe_allow_html=True)
+    if st.session_state.get("collapsed"):
+        # Sidebar menyempit saat diciutkan (lihat toggle_sidebar di decide.py).
+        st.markdown("<style>" + NB_CSS_COLLAPSED + "</style>",
+                    unsafe_allow_html=True)
 
 
 # ==================================================
@@ -485,29 +736,115 @@ def inject_css():
 # ==================================================
 
 def logo_html(size=34, icon_only=False, center=False):
+    """Logo DECIDE (padanan Logo.draw() di decide.py).
+
+    Kotak kuning bertepi ink dengan bayangan hitam tergeser, dan tiga garis
+    keputusan dari titik bawah ke tengah lalu bercabang dua.
+    """
     word = "" if icon_only else '<span class="word">DECIDE</span>'
     justify = "justify-content:center;" if center else ""
     return (
         f'<div class="nb-logo" style="{justify}">'
-        f'<svg width="{size}" height="{size}" viewBox="0 0 34 34">'
-        f'<rect x="1.5" y="1.5" width="31" height="31" fill="{C["yellow"]}" '
+        f'<svg width="{size}" height="{size}" viewBox="0 0 38 38">'
+        f'<rect x="5.5" y="5.5" width="30" height="30" fill="{INK}"/>'
+        f'<rect x="2" y="2" width="30" height="30" fill="{C["yellow"]}" '
         f'stroke="{INK}" stroke-width="3"/>'
-        f'<line x1="17" y1="27" x2="17" y2="17" stroke="{INK}" stroke-width="3"/>'
-        f'<line x1="17" y1="17" x2="8" y2="8" stroke="{INK}" stroke-width="3"/>'
-        f'<line x1="17" y1="17" x2="26" y2="8" stroke="{INK}" stroke-width="3"/>'
+        f'<line x1="17" y1="29" x2="17" y2="17" stroke="{INK}" stroke-width="3"/>'
+        f'<line x1="17" y1="17" x2="7" y2="7" stroke="{INK}" stroke-width="3"/>'
+        f'<line x1="17" y1="17" x2="27" y2="7" stroke="{INK}" stroke-width="3"/>'
         f'</svg>{word}</div>'
     )
 
 
 def stat_card(color, icon, title, value, detail):
+    """Kartu statistik (padanan kartu 2 kolom di decide.py).
+
+    Ikon di kotak putih bertepi ink di kiri, judul/nilai/rincian di kanan.
+    """
+    icon_html = f'<div class="icon">{icon}</div>' if icon else ""
+    detail_html = f'<div class="detail">{detail}</div>' if detail else ""
     return (
         f'<div class="nb-stat" style="background:{color};">'
-        f'<div class="icon">{icon}</div>'
-        f'<div class="title">{title}</div>'
-        f'<div class="value">{value}</div>'
-        f'<div class="detail">{detail}</div>'
+        f'<div class="top">{icon_html}'
+        f'<div class="info"><div class="title">{title}</div>'
+        f'<div class="value">{value}</div>{detail_html}</div></div>'
         f'</div>'
     )
+
+
+def card(key):
+    """Kartu neo-brutalism: padanan self.card() di decide.py.
+
+    Nama kunci menentukan gaya (lihat CSS `[class*="st-key-card_"]`):
+    `card("x")` = putih, `card("yellow_x")` = kuning, `card("flat_x")` = padat,
+    `card("deep_x")` = bayangan 10px, `card("none_x")` = tanpa bingkai.
+    """
+    return st.container(key="card_" + key)
+
+
+def btn_zone(name, color="yellow"):
+    """Zona tombol berwarna: padanan NeoButton(bg=warna) di decide.py."""
+    return st.container(key="btn_{}_{}".format(color, name))
+
+
+def card_title(title, note=""):
+    """Judul kartu + keterangan kecil di kanan (padanan lbl(..., True))."""
+    tail = f'<span class="count">{note}</span>' if note else ""
+    return f'<div class="nb-card-title">{title} {tail}</div>'
+
+
+def blobs(blocks):
+    """Balok dekoratif latar (padanan tk.Frame(...).place(relx=...) di
+    show_welcome/show_register decide.py)."""
+    spans = "".join(
+        f'<span style="left:{relx * 100:.1f}%;top:{rely * 100:.1f}%;'
+        f'width:{size}px;height:{size}px;background:{color};"></span>'
+        for relx, rely, color, size in blocks
+    )
+    st.markdown(f'<div class="nb-blobs">{spans}</div>', unsafe_allow_html=True)
+
+
+def nb_table(headers, rows, note=""):
+    """Tabel gaya Treeview decide.py: header kuning, baris berpola.
+
+    Dipakai sebagai pengganti st.dataframe agar tampilannya sama dengan
+    aplikasi desktop (kanvas data Streamlit tidak bisa ditata CSS).
+    """
+    if not rows:
+        body = f'<div class="nb-empty">{note or "Belum ada data."}</div>'
+        return f'<div class="nb-table-scroll">{body}</div>'
+    head = "".join(f"<th>{h}</th>" for h in headers)
+    body = "".join(
+        "<tr>" + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>"
+        for row in rows
+    )
+    return (
+        f'<div class="nb-table-scroll"><table class="nb-table">'
+        f"<thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>"
+    )
+
+
+def donut_legend(counts):
+    """Legenda chip di samping donat (padanan legend di decide.py)."""
+    items = "".join(
+        f'<div class="item"><span class="chip" style="background:{color};">'
+        f"</span>{name} ({n})</div>"
+        for color, n, name in counts
+    )
+    return f'<div class="nb-legend">{items}</div>'
+
+
+def riwayat_csv(rows):
+    """CSV riwayat ulangan ekspor decide.py (UTF-8 BOM agar rapi di Excel)."""
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["Mahasiswa", "NIM", "Organisasi", "Skor", "Rekomendasi",
+                     "Tanggal"])
+    for s in rows:
+        writer.writerow([s["nama"], s["nim"], s["organisasi"], s["score"],
+                         s["result"], fmt_dt(s["created_at"])])
+    return buffer.getvalue().encode("utf-8-sig")
+
 
 
 def badge(text, color):
@@ -548,9 +885,27 @@ def profile_html(user):
     )
 
 
+def tips_html():
+    """Isi kartu Tips Keputusan (khusus aplikasi desktop decide.py)."""
+    return (
+        '<div style="text-align:center;">'
+        '<div style="font-size:1.7rem;font-weight:800;line-height:1;">★</div>'
+        '<div style="font-weight:800;margin-top:4px;">Tips Keputusan</div>'
+        '<div style="font-size:.76rem;margin-top:4px;">Skor hanyalah alat bantu'
+        "<br>pertimbangan, bukan<br>keputusan mutlak.</div>"
+        "</div>"
+    )
+
+
 # ==================================================
 # STATE & NAVIGASI
 # ==================================================
+
+def toggle_sidebar():
+    """Ciutkan/perluas kartu sidebar (padanan toggle_sidebar di decide.py)."""
+    st.session_state.collapsed = not st.session_state.collapsed
+    st.rerun()
+
 
 def init_state():
     ss = st.session_state
@@ -562,6 +917,10 @@ def init_state():
     # radio sidebar dibuat (lihat komentar di go()).
     ss.setdefault("pending_nav", None)
     ss.setdefault("result", None)
+    # Sidebar diciutkan (padanan self.collapsed di decide.py).
+    ss.setdefault("collapsed", False)
+    # Penanda BERSIHKAN: kunci widget formulir digeser agar kolom terisi ulang.
+    ss.setdefault("form_reset", 0)
     today = date.today()
     ss.setdefault("cal_year", today.year)
     ss.setdefault("cal_month", today.month)
@@ -637,15 +996,18 @@ def donut_chart(rec, mid, low, total):
                 domain=["Rekomendasi", "Pertimbangan", "Persiapan"],
                 range=[C["mint"], C["yellow"], C["pink"]],
             ),
-            legend=alt.Legend(title=None, labelColor=INK),
+            legend=None,
         ),
         tooltip=["Kategori", "Jumlah"],
-    ).properties(height=240, background=C["white"]).configure(
+    ).properties(height=230, background=C["white"]).configure(
         background=C["white"])
     st.altair_chart(chart, use_container_width=True, theme=None)
     st.markdown(
-        f"<div style='text-align:center;font-weight:800;font-size:1.4rem;'>"
-        f"{total} simulasi</div>",
+        donut_legend([(C["mint"], rec, "Rekomendasi"),
+                      (C["yellow"], mid, "Pertimbangan"),
+                      (C["pink"], low, "Persiapan")])
+        + f"<div style='text-align:center;font-weight:800;font-size:1.3rem;"
+        f"margin-top:8px;'>{total} simulasi</div>",
         unsafe_allow_html=True,
     )
 
@@ -708,45 +1070,71 @@ def render_calendar(sims):
 # ==================================================
 
 def show_welcome():
-    st.markdown("<div style='height:30px'></div>", unsafe_allow_html=True)
-    _, mid, _ = st.columns([1, 1.3, 1])
+    """Beranda (padanan show_welcome di decide.py)."""
+    blobs([
+        (.07, .13, C["yellow"], 120), (.86, .16, C["pink"], 90),
+        (.11, .70, C["mint"], 100), (.80, .66, C["lavender"], 140),
+        (.45, .90, C["blue"], 70),
+    ])
+    st.markdown("<div style='height:24px'></div>", unsafe_allow_html=True)
+    _, mid, _ = st.columns([1, 1.1, 1])
     with mid:
-        st.markdown(
-            f'<div class="nb-card" style="text-align:center;padding:38px 28px;">'
-            f"{logo_html(64, center=True)}"
-            f'<div class="nb-eyebrow" style="margin-top:12px;">'
-            f"Simulator Keputusan Mahasiswa</div>"
-            f'<div style="font-weight:800;font-size:1.85rem;color:{INK};'
-            f'margin-top:14px;line-height:1.15;">Every choice creates<br>'
-            f"a different path.</div></div>",
-            unsafe_allow_html=True,
-        )
-        if st.button("MULAI SIMULASI   →", use_container_width=True):
-            st.session_state.auth_page = "login"
-            st.rerun()
+        with card("deep_welcome"):
+            st.markdown(
+                f"{logo_html(60, center=True)}"
+                f'<div class="nb-eyebrow" style="text-align:center;'
+                f'margin-top:10px;">Simulator Keputusan Mahasiswa</div>'
+                f'<div style="text-align:center;font-weight:800;'
+                f'font-size:1.7rem;line-height:1.2;margin:22px 0 26px;">'
+                f"Every choice creates<br>a different path.</div>",
+                unsafe_allow_html=True,
+            )
+            with btn_zone("start", "lav"):
+                if st.button("MULAI SIMULASI   →", use_container_width=True):
+                    st.session_state.auth_page = "login"
+                    st.rerun()
     st.markdown(
         f"<div style='text-align:center;color:{C['muted']};font-weight:700;"
-        f"font-size:.78rem;letter-spacing:.1em;'>"
+        f"font-size:.78rem;letter-spacing:.1em;margin-top:24px;'>"
         f"DECIDE  |  STUDENT DECISION SIMULATOR</div>",
         unsafe_allow_html=True,
     )
 
 
+def login_panel_html():
+    """Panel lavender kiri halaman login (padanan show_login di decide.py)."""
+    stickers = ""
+    for number, text, color in [("01", "Kenali kemampuanmu.", C["white"]),
+                                ("02", "Pertimbangkan pilihanmu.", C["yellow"]),
+                                ("03", "Tentukan langkah terbaik.", C["mint"])]:
+        stickers += (
+            f'<div class="nb-sticker" style="background:{color};">'
+            f"<span>{number}</span><span>{text}</span></div>"
+        )
+    return (
+        f'<div class="nb-panel">{logo_html(44)}'
+        f'<div class="head">MAKE YOUR<br>NEXT MOVE.</div>'
+        f"{stickers}</div>"
+    )
+
+
 def show_login(db):
-    _, mid, _ = st.columns([1, 1.2, 1])
-    with mid:
-        st.markdown(f'<div class="nb-card">{logo_html(36, center=True)}</div>',
-                    unsafe_allow_html=True)
-        with st.form("login_form"):
+    left, right = st.columns([1.05, 1])
+    with left:
+        st.markdown(login_panel_html(), unsafe_allow_html=True)
+    with right:
+        with card("box_login"):
             st.markdown(
                 '<div class="nb-eyebrow">Welcome back</div>'
-                '<div class="nb-h1">Masuk ke DECIDE</div>',
+                '<div class="nb-h1" style="font-size:1.5rem;">Masuk ke DECIDE</div>'
+                '<div class="nb-sub">Silakan masuk untuk melanjutkan.</div>',
                 unsafe_allow_html=True,
             )
-            email = st.text_input("EMAIL")
-            password = st.text_input("PASSWORD", type="password")
-            submitted = st.form_submit_button("LOGIN   →",
-                                              use_container_width=True)
+            with st.form("login_form"):
+                email = st.text_input("EMAIL")
+                password = st.text_input("PASSWORD", type="password")
+                submitted = st.form_submit_button("LOGIN   →",
+                                                  use_container_width=True)
         if submitted:
             if not email.strip() or not password:
                 st.error("Email dan password wajib diisi.")
@@ -762,30 +1150,32 @@ def show_login(db):
                     # sebelum radio sidebar dibuat.
                     st.session_state.pending_nav = NAV_LABELS[0]
                     st.rerun()
-        if st.button("Belum punya akun? Daftar sekarang",
-                     use_container_width=True):
-            st.session_state.auth_page = "register"
-            st.rerun()
+        with btn_zone("daftar", "link"):
+            if st.button("Belum punya akun? Daftar sekarang",
+                         use_container_width=True):
+                st.session_state.auth_page = "register"
+                st.rerun()
         st.caption("Akun demo: demo@decide.com / demo123")
 
 
 def show_register(db):
-    _, mid, _ = st.columns([1, 1.2, 1])
+    blobs([(.08, .12, C["pink"], 100), (.84, .70, C["mint"], 120)])
+    _, mid, _ = st.columns([1, 1, 1])
     with mid:
-        st.markdown(
-            f'<div class="nb-card" style="text-align:center;">'
-            f"{logo_html(34, center=True)}</div>",
-            unsafe_allow_html=True,
-        )
-        with st.form("register_form"):
-            st.markdown('<div class="nb-h1">Buat akun baru</div>',
-                        unsafe_allow_html=True)
-            nama = st.text_input("NAMA LENGKAP")
-            nim = st.text_input("NIM")
-            email = st.text_input("EMAIL")
-            password = st.text_input("PASSWORD", type="password")
-            submitted = st.form_submit_button("BUAT AKUN",
-                                              use_container_width=True)
+        with card("box_register"):
+            st.markdown(
+                f'{logo_html(34)}'
+                f'<div class="nb-h1" style="font-size:1.35rem;margin-top:6px;">'
+                f"Buat akun baru</div>",
+                unsafe_allow_html=True,
+            )
+            with st.form("register_form"):
+                nama = st.text_input("NAMA LENGKAP")
+                nim = st.text_input("NIM")
+                email = st.text_input("EMAIL")
+                password = st.text_input("PASSWORD", type="password")
+                submitted = st.form_submit_button("BUAT AKUN",
+                                                  use_container_width=True)
         if submitted:
             if not all([nama.strip(), nim.strip(), email.strip(), password]):
                 st.warning("Lengkapi semua data.")
@@ -807,9 +1197,10 @@ def show_register(db):
                     st.success(msg + " Silakan login.")
                 else:
                     st.warning(msg)
-        if st.button("← Kembali ke login", use_container_width=True):
-            st.session_state.auth_page = "login"
-            st.rerun()
+        with btn_zone("kembali", "link"):
+            if st.button("← Kembali ke login", use_container_width=True):
+                st.session_state.auth_page = "login"
+                st.rerun()
 
 
 # ==================================================
@@ -827,16 +1218,18 @@ def show_app(db):
         st.session_state.nav = pending
         st.session_state.pending_nav = None
     with st.sidebar:
-        st.markdown(logo_html(30), unsafe_allow_html=True)
-        st.markdown("---")
+        collapsed = st.session_state.collapsed
+        st.markdown(logo_html(34, icon_only=collapsed), unsafe_allow_html=True)
         choice = st.radio("NAVIGASI", NAV_LABELS, key="nav")
         st.session_state.menu = NAV_KEYS[NAV_LABELS.index(choice)]
 
-        st.text_input("Cari nama / NIM", key="search",
-                      placeholder="Tekan Enter untuk cari")
+        st.markdown("---")
+        st.text_input("⌕  Cari nama / NIM", key="search",
+                      placeholder="Enter untuk cari")
 
         low = db.count_low()
-        with st.popover(f"⚑  Notifikasi ({low})", use_container_width=True):
+        with st.popover(f"⚑  Notifikasi ({low})", use_container_width=True,
+                        key="notif"):
             low_sims = [s for s in db.list_simulations() if s["score"] < 55]
             if not low_sims:
                 st.write("Tidak ada simulasi yang perlu persiapan.")
@@ -845,12 +1238,32 @@ def show_app(db):
                 for s in low_sims[-8:]:
                     st.write(f"{s['nama']} — {s['organisasi']} ({s['score']})")
 
+        with card("flat_profile"):
+            st.markdown(profile_html(user), unsafe_allow_html=True)
+        with btn_zone("keluar", "white"):
+            if st.button("Keluar", use_container_width=True):
+                st.session_state.user = None
+                st.session_state.auth_page = "welcome"
+                st.rerun()
+
         st.markdown("---")
-        st.markdown(profile_html(user), unsafe_allow_html=True)
-        if st.button("Keluar", use_container_width=True):
-            st.session_state.user = None
-            st.session_state.auth_page = "welcome"
-            st.rerun()
+        if not collapsed:
+            # Kartu Tips Keputusan (khusus aplikasi desktop decide.py).
+            with card("yellow_tips"):
+                st.markdown(tips_html(), unsafe_allow_html=True)
+                with btn_zone("tips", "white"):
+                    if st.button("Mulai Simulasi", use_container_width=True):
+                        go("simulation")
+        if collapsed:
+            # Dua widget terpisah (bukan satu tombol berganti label) agar
+            # klik berurutan pada AppTest tidak tertelan elemen basi dari run
+            # sebelum st.rerun().
+            if st.button("»", key="nav_expand", use_container_width=True):
+                toggle_sidebar()
+        else:
+            if st.button("«   Ciutkan", key="nav_collapse",
+                         use_container_width=True):
+                toggle_sidebar()
 
     dispatch(db)
 
@@ -881,37 +1294,44 @@ def page_overview(db):
     n_students = len(db.list_students())
     first = (st.session_state.user.get("nama") or "Mahasiswa").split()[0]
 
-    head, action = st.columns([3, 1])
-    with head:
-        st.markdown(
-            f'<div class="nb-h1">Selamat datang, {first}!</div>'
-            f'<div class="nb-sub">Berikut ringkasan keputusan dan '
-            f"kesiapanmu hari ini.</div>",
-            unsafe_allow_html=True,
-        )
-    with action:
-        if st.button("+   Simulasi Baru", use_container_width=True):
-            go("simulation")
-
-    cols = st.columns(4)
-    stats = [
-        ("Total Simulasi", str(total), "semua aktivitas", C["lavender"], "▤"),
-        ("Rata-rata Skor", f"{avg}%", "skor kesiapan", C["mint"], "◎"),
-        ("Direkomendasikan", str(rec), "skor minimal 75", C["yellow"], "✓"),
-        ("Perlu Persiapan", str(low), "skor di bawah 55", C["pink"], "⚑"),
-    ]
-    for col, (title, value, detail, color, icon) in zip(cols, stats):
-        with col:
-            st.markdown(stat_card(color, icon, title, value, detail),
-                        unsafe_allow_html=True)
-
     left, right = st.columns([2, 1])
     with left:
-        with st.container(border=True):
-            st.markdown(f"**Simulasi Terbaru**  ·  {n_students} mahasiswa terdaftar")
+        head, action = st.columns([3, 1])
+        with head:
+            st.markdown(
+                f'<div class="nb-h1">Selamat datang, {first}!</div>'
+                f'<div class="nb-sub">Berikut ringkasan keputusan dan '
+                f"kesiapanmu hari ini.</div>",
+                unsafe_allow_html=True,
+            )
+        with action:
+            with btn_zone("new_sim", "lav"):
+                if st.button("+   Simulasi Baru", use_container_width=True):
+                    go("simulation")
+
+        # Statistik 2 kartu per baris (padanan grid 2x2 di decide.py).
+        stats = [
+            ("Total Simulasi", str(total), "semua aktivitas", C["lavender"], "▤"),
+            ("Rata-rata Skor", f"{avg}%", "skor kesiapan", C["mint"], "◎"),
+            ("Direkomendasikan", str(rec), "skor minimal 75", C["yellow"], "✓"),
+            ("Perlu Persiapan", str(low), "skor di bawah 55", C["pink"], "⚑"),
+        ]
+        for pair in (stats[:2], stats[2:]):
+            cols = st.columns(2)
+            for col, (title, value, detail, color, icon) in zip(cols, pair):
+                with col:
+                    st.markdown(stat_card(color, icon, title, value, detail),
+                                unsafe_allow_html=True)
+    with left:
+        with card("recent"):
+            st.markdown(
+                card_title("Simulasi Terbaru",
+                           f"{n_students} mahasiswa terdaftar"),
+                unsafe_allow_html=True,
+            )
             filt = st.radio(
                 "Filter", ["Semua", "Direkomendasikan", "Pertimbangan", "Persiapan"],
-                horizontal=True, label_visibility="collapsed",
+                horizontal=True, label_visibility="collapsed", key="filter",
             )
             rules = {
                 "Semua": lambda s: True,
@@ -940,30 +1360,35 @@ def page_overview(db):
 
         c1, c2 = st.columns([3, 2])
         with c1:
-            with st.container(border=True):
-                st.markdown("**Aktivitas Skor**")
-                st.caption("7 simulasi terakhir")
+            with card("chart_line"):
+                st.markdown(card_title("Aktivitas Skor", "7 simulasi terakhir"),
+                            unsafe_allow_html=True)
                 line_chart([s["score"] for s in sims[-7:]])
         with c2:
-            with st.container(border=True):
-                st.markdown("**Distribusi Hasil**")
+            with card("chart_donut"):
+                st.markdown(card_title("Distribusi Hasil"),
+                            unsafe_allow_html=True)
                 donut_chart(rec, mid, low, total)
 
     with right:
-        with st.container(border=True):
+        with card("calendar"):
             render_calendar(sims)
-        with st.container(border=True):
-            st.markdown(f"**Kesiapan Rata-rata**  ·  {avg}%")
+        with card("progress"):
+            st.markdown(
+                f'<div class="nb-card-title">Kesiapan Rata-rata '
+                f'<span class="count">{avg}%</span></div>',
+                unsafe_allow_html=True,
+            )
             st.progress(min(100, max(0, avg)) / 100)
             st.caption(f"{rec} dari {total} simulasi direkomendasikan")
-        with st.container(border=True):
-            st.markdown("**Aksi Cepat**")
-            if st.button("Mulai simulasi keputusan", use_container_width=True):
-                go("simulation")
-            if st.button("Kelola data mahasiswa", use_container_width=True):
-                go("students")
-            if st.button("Lihat riwayat simulasi", use_container_width=True):
-                go("history")
+        with card("yellow_quick"):
+            st.markdown(card_title("Aksi Cepat"), unsafe_allow_html=True)
+            for label, page_key in [("Mulai simulasi keputusan", "simulation"),
+                                    ("Kelola data mahasiswa", "students"),
+                                    ("Lihat riwayat simulasi", "history")]:
+                with btn_zone("qa_" + page_key, "white"):
+                    if st.button(label, use_container_width=True):
+                        go(page_key)
 
 
 # ==================================================
@@ -976,8 +1401,8 @@ def page_simulation(db):
 
     left, right = st.columns([3, 2])
     with left:
-        with st.container(border=True):
-            st.markdown('<div class="nb-eyebrow">01 | Informasi Mahasiswa</div>',
+        with card("sim_form"):
+            st.markdown('<div class="nb-eyebrow">01  |  Informasi Mahasiswa</div>',
                         unsafe_allow_html=True)
             with st.form("sim_form"):
                 c1, c2 = st.columns(2)
@@ -986,8 +1411,8 @@ def page_simulation(db):
                 minat = c1.text_input("MINAT ORGANISASI")
                 organisasi = c2.text_input("NAMA ORGANISASI")
                 st.markdown(
-                    '<div class="nb-eyebrow" style="margin-top:10px;">'
-                    "02 | Penilaian Kesiapan</div>",
+                    '<div class="nb-eyebrow" style="margin-top:12px;">'
+                    "02  |  Penilaian Kesiapan</div>",
                     unsafe_allow_html=True,
                 )
                 c3, c4, c5 = st.columns(3)
@@ -1032,23 +1457,35 @@ def page_simulation(db):
                     st.warning(str(error))
 
     with right:
-        with st.container(border=True):
-            st.markdown("**CARA MEMBACA SKOR**")
-            st.markdown("**Komponen penilaian**")
+        with card("yellow_guide"):
+            st.markdown(
+                '<div class="nb-eyebrow">Cara membaca skor</div>'
+                '<div class="nb-card-title" style="font-size:1.15rem;'
+                'margin:2px 0 8px;">Komponen penilaian</div>',
+                unsafe_allow_html=True,
+            )
             for text in ["• Waktu luang (maks. 30 poin)",
                          "• Beban akademik (10 - 30 poin)",
                          "• Jam organisasi (makin kecil makin baik)",
                          "• Nilai dasar 15 poin"]:
                 st.write(text)
-            st.markdown("---")
+            st.markdown(
+                f'<div style="border-top:2px solid {INK};margin:12px 0 10px;">'
+                f"</div>",
+                unsafe_allow_html=True,
+            )
             for label, color in [
                 ("75 - 100   Sangat direkomendasikan", C["mint"]),
-                ("55 - 74   Perlu pertimbangan", C["yellow"]),
+                ("55 - 74   Perlu pertimbangan", C["white"]),
                 ("0 - 54   Perlu persiapan", C["pink"]),
             ]:
                 st.markdown(badge(label, color) + "<br>", unsafe_allow_html=True)
-            st.caption("Hasil simulasi adalah alat bantu, bukan penilaian "
-                       "mutlak kemampuan.")
+            st.markdown(
+                f'<div style="font-size:.8rem;color:{C["muted"]};'
+                f'margin-top:12px;">Hasil simulasi adalah alat bantu,'
+                f"<br>bukan penilaian mutlak kemampuan.</div>",
+                unsafe_allow_html=True,
+            )
 
     if st.session_state.result:
         show_result(st.session_state.result)
@@ -1068,29 +1505,36 @@ def show_result(record):
     }[cat]
 
     st.markdown("---")
-    with st.container(border=True):
-        st.markdown(
-            f'<div class="nb-eyebrow">Your decision result</div>'
-            f'<div class="nb-h1">{record["nama"]}</div>'
-            f'<div class="nb-sub">{record["organisasi"]}</div>'
-            f'<div style="font-weight:800;font-size:2.6rem;color:{INK};'
-            f'margin:10px 0 4px;">{score}/100</div>'
-            f'<div class="nb-hbar"><span style="width:{score}%;'
-            f'background:{color};"></span></div>'
-            f'<div style="margin-top:12px;">{badge(cat.upper(), color)}</div>'
-            f'<div style="margin-top:10px;">{advice}</div>'
-            f'<div class="nb-sub" style="margin-top:10px;">Hasil ini merupakan '
-            f"alat bantu pertimbangan, bukan keputusan mutlak mengenai "
-            f"kemampuan mahasiswa.</div>",
-            unsafe_allow_html=True,
-        )
-        b1, b2 = st.columns(2)
-        if b1.button("LIHAT RIWAYAT", use_container_width=True):
-            st.session_state.result = None
-            go("history")
-        if b2.button("SELESAI", use_container_width=True):
-            st.session_state.result = None
-            st.rerun()
+    _, mid, _ = st.columns([1, 1.4, 1])
+    with mid:
+        st.markdown(logo_html(32, center=True), unsafe_allow_html=True)
+        with card("box_result"):
+            st.markdown(
+                f'<div style="text-align:center;">'
+                f'<div class="nb-eyebrow">Your decision result</div>'
+                f'<div class="nb-h1">{record["nama"]}</div>'
+                f'<div class="nb-sub">{record["organisasi"]}</div>'
+                f'<div style="font-weight:800;font-size:2.4rem;color:{INK};'
+                f'margin:10px 0 4px;">{score}/100</div>'
+                f'<div class="nb-hbar"><span style="width:{score}%;'
+                f'background:{color};"></span></div>'
+                f'<div style="margin-top:12px;">{badge(cat.upper(), color)}</div>'
+                f'<div style="margin-top:10px;">{advice}</div>'
+                f'<div class="nb-sub" style="margin-top:10px;">Hasil ini '
+                f"merupakan alat bantu pertimbangan, bukan keputusan mutlak "
+                f"mengenai kemampuan mahasiswa.</div></div>",
+                unsafe_allow_html=True,
+            )
+            b1, b2 = st.columns(2)
+            with b1:
+                with btn_zone("riwayat", "lav"):
+                    if st.button("LIHAT RIWAYAT", use_container_width=True):
+                        st.session_state.result = None
+                        go("history")
+            with b2:
+                if st.button("SELESAI", use_container_width=True):
+                    st.session_state.result = None
+                    st.rerun()
 
 
 # ==================================================
@@ -1104,12 +1548,16 @@ def page_students(db):
 
     left, right = st.columns([1, 2])
     with left:
-        with st.container(border=True):
-            st.markdown("**Tambah Mahasiswa**")
+        with card("add_student"):
+            st.markdown(card_title("Tambah Mahasiswa"), unsafe_allow_html=True)
+            # Kunci kolom digeser oleh BERSIHKAN agar formulir mulai kosong
+            # (padanan clear_form() di decide.py) tanpa menulis session_state
+            # milik widget pada run yang sama.
+            reset = st.session_state.form_reset
             with st.form("add_student", clear_on_submit=True):
-                nama = st.text_input("NAMA")
-                nim = st.text_input("NIM")
-                prodi = st.text_input("PROGRAM STUDI")
+                nama = st.text_input("NAMA", key=f"nama_{reset}")
+                nim = st.text_input("NIM", key=f"nim_{reset}")
+                prodi = st.text_input("PROGRAM STUDI", key=f"prodi_{reset}")
                 add_ok = st.form_submit_button("+ TAMBAH",
                                                use_container_width=True)
             if add_ok:
@@ -1123,25 +1571,32 @@ def page_students(db):
                         st.rerun()
                     else:
                         st.warning(msg)
+            with btn_zone("bersihkan", "blue"):
+                if st.button("BERSIHKAN", use_container_width=True):
+                    st.session_state.form_reset += 1
+                    st.rerun()
 
     with right:
         students = db.list_students()
         q = st.session_state.get("search", "").strip().lower()
         shown = [s for s in students
                  if not q or q in (s["nama"] + s["nim"] + s["prodi"]).lower()]
-        with st.container(border=True):
-            st.markdown(f"**Daftar Mahasiswa** ({len(shown)} dari {len(students)})")
-            if shown:
-                df = pd.DataFrame(shown)[["nama", "nim", "prodi"]].rename(
-                    columns={"nama": "Nama Mahasiswa", "nim": "NIM",
-                             "prodi": "Program Studi"})
-                st.dataframe(df, use_container_width=True, hide_index=True)
-            else:
-                st.info("Belum ada data mahasiswa.")
+        with card("list_students"):
+            st.markdown(
+                card_title("Daftar Mahasiswa",
+                           f"{len(shown)} dari {len(students)}"),
+                unsafe_allow_html=True,
+            )
+            st.markdown(
+                nb_table(["Nama Mahasiswa", "NIM", "Program Studi"],
+                         [[s["nama"], s["nim"], s["prodi"]] for s in shown],
+                         "Belum ada data mahasiswa."),
+                unsafe_allow_html=True,
+            )
 
         if students:
-            with st.container(border=True):
-                st.markdown("**Edit / Hapus**")
+            with card("edit_student"):
+                st.markdown(card_title("Edit / Hapus"), unsafe_allow_html=True)
                 options = {f"{s['nama']} — {s['nim']}": s for s in students}
                 pick = st.selectbox("Pilih mahasiswa", list(options.keys()))
                 sel = options[pick]
@@ -1163,10 +1618,12 @@ def page_students(db):
                             st.rerun()
                         else:
                             st.warning(msg)
-                if st.button("HAPUS MAHASISWA INI", use_container_width=True):
-                    db.delete_student(sel["id"])
-                    st.success("Data mahasiswa dihapus.")
-                    st.rerun()
+                with btn_zone("hapus", "pink"):
+                    if st.button("HAPUS MAHASISWA INI",
+                                 use_container_width=True):
+                        db.delete_student(sel["id"])
+                        st.success("Data mahasiswa dihapus.")
+                        st.rerun()
 
 
 # ==================================================
@@ -1182,36 +1639,36 @@ def page_history(db):
     rows = [s for s in sims
             if not q or q in (s["nama"] + s["nim"] + s["organisasi"]).lower()]
 
-    df = pd.DataFrame([{
-        "id": s["id"], "Mahasiswa": s["nama"], "NIM": s["nim"],
-        "Organisasi": s["organisasi"], "Skor": s["score"],
-        "Rekomendasi": s["result"], "Tanggal": fmt_dt(s["created_at"]),
-    } for s in rows])
-
     head, tools = st.columns([3, 1])
     with tools:
-        if not df.empty:
-            csv = df.drop(columns=["id"]).to_csv(index=False).encode("utf-8-sig")
-            st.download_button("EKSPOR CSV", csv, "riwayat_decide.csv",
-                               "text/csv", use_container_width=True)
+        if sims:
+            # Ekspor seluruh riwayat (padanan export() di decide.py).
+            with btn_zone("ekspor", "mint"):
+                st.download_button("EKSPOR CSV", riwayat_csv(sims),
+                                   "riwayat_decide.csv", "text/csv",
+                                   use_container_width=True)
 
-    with st.container(border=True):
-        if df.empty:
-            st.info("Belum ada data simulasi.")
-        else:
-            st.dataframe(df.drop(columns=["id"]), use_container_width=True,
-                         hide_index=True)
+    with card("history_table"):
+        st.markdown(
+            nb_table(["Mahasiswa", "NIM", "Organisasi", "Skor",
+                      "Rekomendasi", "Tanggal"],
+                     [[s["nama"], s["nim"], s["organisasi"], s["score"],
+                       s["result"], fmt_dt(s["created_at"])] for s in rows],
+                     "Belum ada data simulasi."),
+            unsafe_allow_html=True,
+        )
 
-    if not df.empty:
-        with st.container(border=True):
-            st.markdown("**Hapus Riwayat**")
+    if rows:
+        with card("history_delete"):
+            st.markdown(card_title("Hapus Riwayat"), unsafe_allow_html=True)
             opts = {f"#{s['id']} · {s['nama']} · {s['organisasi']} ({s['score']})":
                     s["id"] for s in rows}
             pick = st.selectbox("Pilih riwayat", list(opts.keys()))
-            if st.button("HAPUS TERPILIH", use_container_width=True):
-                db.delete_simulation(opts[pick])
-                st.success("Riwayat simulasi dihapus.")
-                st.rerun()
+            with btn_zone("hapus_riwayat", "pink"):
+                if st.button("HAPUS TERPILIH", use_container_width=True):
+                    db.delete_simulation(opts[pick])
+                    st.success("Riwayat simulasi dihapus.")
+                    st.rerun()
 
 
 # ==================================================
@@ -1242,15 +1699,17 @@ def page_reports(db):
 
     c1, c2 = st.columns(2)
     with c1:
-        with st.container(border=True):
-            st.markdown("**Distribusi Rekomendasi**")
+        with card("report_dist"):
+            st.markdown(card_title("Distribusi Rekomendasi"),
+                        unsafe_allow_html=True)
             for cat in CAT_ORDER:
                 n = sum(1 for s in sims if categorize(s["score"]) == cat)
                 pct = round(n * 100 / total) if total else 0
                 hbar(f"{cat} ({n})", pct, CAT_COLOR[cat])
     with c2:
-        with st.container(border=True):
-            st.markdown("**Rata-rata Skor per Organisasi**")
+        with card("report_org"):
+            st.markdown(card_title("Rata-rata Skor per Organisasi"),
+                        unsafe_allow_html=True)
             groups = {}
             for s in sims:
                 groups.setdefault(s["organisasi"], []).append(s["score"])
@@ -1273,7 +1732,7 @@ def page_settings(db):
 
     c1, c2 = st.columns(2)
     with c1:
-        with st.container(border=True):
+        with card("about"):
             st.markdown(logo_html(46, center=True), unsafe_allow_html=True)
             st.markdown(
                 "<div style='text-align:center;margin-top:10px;'>"
@@ -1285,9 +1744,8 @@ def page_settings(db):
                 "</div>",
                 unsafe_allow_html=True,
             )
-    with c2:
-        with st.container(border=True):
-            st.markdown("**Penyimpanan Data**")
+        with card("storage"):
+            st.markdown(card_title("Penyimpanan Data"), unsafe_allow_html=True)
             st.markdown(f"Mode: **{db.mode}**")
             st.write("Berkas: `decide.db` (SQLite, folder aplikasi)")
             st.caption(
@@ -1297,6 +1755,33 @@ def page_settings(db):
                 "Untuk penyimpanan permanen gunakan basis data eksternal "
                 "(mis. Postgres/Supabase)."
             )
+
+    with c2:
+        # Kartu kuning koneksi database (padanan page_settings di decide.py).
+        with card("yellow_db"):
+            st.markdown(
+                '<div class="nb-eyebrow">Koneksi Database</div>'
+                f'<div class="nb-card-title" style="font-size:1.35rem;'
+                f'margin:2px 0 10px;">Mode: {db.mode}</div>'
+                f'<div style="font-size:.85rem;line-height:1.7;">'
+                f"mode&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: {db.mode}<br>"
+                f"database&nbsp;&nbsp;: decide.db<br>"
+                f"lokasi&nbsp;&nbsp;&nbsp;&nbsp;: {BASE_DIR}</div>",
+                unsafe_allow_html=True,
+            )
+            if st.session_state.get("db_error"):
+                st.markdown(
+                    f'<div style="font-size:.8rem;margin-top:12px;">'
+                    f"{st.session_state.db_error}</div>",
+                    unsafe_allow_html=True,
+                )
+            with btn_zone("db_test", "white"):
+                if st.button("TES / SAMBUNG ULANG DATABASE",
+                             use_container_width=True):
+                    if db.ping():
+                        st.success("Terhubung ke basis data SQLite.")
+                    else:
+                        st.warning("Koneksi basis data gagal.")
 
 
 # ==================================================
@@ -1309,8 +1794,8 @@ def main():
         page_icon="🟨",
         layout="wide",
     )
-    inject_css()
     init_state()
+    inject_css()
     db = get_db()
 
     if st.session_state.user is None:
