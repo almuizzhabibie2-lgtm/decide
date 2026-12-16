@@ -11,7 +11,7 @@ Tkinter `decide.py`, dibangun dengan **Streamlit** dan bergaya
 |---|---|
 | Welcome / Login / Register | Autentikasi (password di-hash SHA-256), panel lavender + stiker 01–03 |
 | Dashboard | Statistik 2×2, simulasi terbaru (tab filter), grafik garis, donut + legenda chip, kalender, progress bar, aksi cepat |
-| Simulasi | Form penilaian kesiapan → skor & rekomendasi (kartu hasil ala modal desktop) |
+| Simulasi | Form penilaian kesiapan (nama, NIM, minat organisasi, waktu luang, beban akademik, jam organisasi) → skor & rekomendasi (kartu hasil ala modal desktop) |
 | Data Mahasiswa | Tambah / lihat / edit / hapus + tombol **BERSIHKAN** |
 | Riwayat | Tabel gaya Treeview + filter + hapus + ekspor CSV |
 | Laporan | Statistik, distribusi rekomendasi, rata-rata per organisasi |
@@ -53,8 +53,21 @@ Secara singkat:
 
 ## Penyimpanan data
 
-Data disimpan pada SQLite (`decide.db`). Pada Streamlit Cloud berkas ini
-bersifat **ephemeral** (bisa ter-reset saat restart/redeploy). Untuk
-penyimpanan permanen, ganti kelas `SQLiteDatabase` dengan basis data
-eksternal (mis. Postgres/Supabase) — antarmukanya sengaja dibuat mirip
+Secara bawaan data disimpan pada SQLite (`decide.db`). Pada Streamlit Cloud
+berkas ini bersifat **ephemeral** (bisa ter-reset saat restart/redeploy),
+sehingga akun yang sudah didaftarkan pun bisa hilang.
+
+**Agar akun permanen**, sediakan URL Postgres gratis (Supabase/Neon) lalu isi
+lewat **Manage app → Settings → Secrets**:
+
+```toml
+DATABASE_URL = "postgresql://user:sandi@host:5432/nama_db?sslmode=require"
+```
+
+Aplikasi otomatis memakai Postgres (tabel + akun demo dibuat sendiri) dan halaman
+**Pengaturan** akan menampilkan **Mode: PostgreSQL**. Bila URL salah atau driver
+belum ada, aplikasi tetap jalan dengan SQLite disertai peringatan. Driver
+`psycopg2-binary` sudah tercantum di `requirements.txt`. Selengkapnya lihat
+`PANDUAN_DEPLOY_STREAMLIT.md` (Langkah 4b) dan `README_decide_web.md` (bagian
+*Akun permanen: Postgres*). Antarmuka kelas sengaja dibuat mirip
 `MySQLDatabase` pada `decide.py`.

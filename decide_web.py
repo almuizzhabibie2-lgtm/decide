@@ -17,6 +17,7 @@ import hashlib
 import io
 import os
 import sqlite3
+import threading
 from datetime import date, datetime
 
 import altair as alt
@@ -124,6 +125,11 @@ class SQLiteDatabase:
         self.path = path
         self.conn = sqlite3.connect(path, check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
+        # `note` diisi make_database() bila Postgres gagal dipakai, dan
+        # `label`/`location` ditampilkan di halaman Pengaturan.
+        self.note = ""
+        self.label = os.path.basename(path)
+        self.location = os.path.dirname(os.path.abspath(path))
         self._create_tables()
         self._seed()
 
@@ -275,9 +281,290 @@ class SQLiteDatabase:
             return False
 
 
+# ==================================================
+# PILIHAN BASIS DATA (SQLite lokal / Postgres daring)
+# ==================================================
+# Di Streamlit Cloud berkas SQLite bersifat sementara: saat aplikasi
+# tidur/reboot/redeploy, akun yang sudah didaftarkan ikut terhapus sehingga
+# pengguna merasa "harus daftar ulang". Bila URL Postgres disediakan (Streamlit
+# secrets / variabel lingkungan), aplikasi otomatis memakainya agar akun dan
+# hasil simulasi menetap. Tanpa URL itu, aplikasi tetap memakai SQLite seperti
+# sebelumnya sehingga pemakaian lokal tidak berubah.
+
+def _secret_value(*keys, default=""):
+    """Baca nilai dari st.secrets tanpa meledak bila berkasnya tidak ada."""
+    try:
+        node = st.secrets
+    except Exception:            # StreamlitSecretNotFoundError/FileNotFoundError
+        return default
+    for key in keys:
+        try:
+            if key not in node:
+                return default
+            node = node[key]
+        except Exception:
+            return default
+    return default if node is None else str(node).strip()
+
+
+def database_url():
+    """URL Postgres dari secrets Streamlit ATAU variabel lingkungan.
+
+    Contoh isi `.streamlit/secrets.toml` (atau kotak **Secrets** di Streamlit
+    Cloud):
+
+        DATABASE_URL = "postgresql://user:sandi@host:5432/nama_db?sslmode=require"
+
+    Kosong = tetap memakai SQLite (perilaku sebelumnya).
+    """
+    url = _secret_value("DATABASE_URL")
+    if not url:
+        url = _secret_value("postgres", "url")
+    if not url:
+        url = os.environ.get("DECIDE_DATABASE_URL", "")
+    if not url:
+        url = os.environ.get("DATABASE_URL", "")
+    return url.strip()
+
+
+def _load_pg_driver():
+    """Impor driver Postgres (psycopg2 atau psycopg 3) secara malas."""
+    try:
+        import psycopg2
+        from psycopg2.extras import RealDictCursor
+
+        def connect(url):
+            return psycopg2.connect(url, cursor_factory=RealDictCursor)
+
+        return {"name": "psycopg2", "connect": connect,
+                "integrity": (psycopg2.IntegrityError,),
+                "offline": (psycopg2.OperationalError,
+                            psycopg2.InterfaceError)}
+    except ImportError:
+        pass
+    try:
+        import psycopg
+        from psycopg.rows import dict_row
+
+        def connect(url):
+            return psycopg.connect(url, row_factory=dict_row, autocommit=True)
+
+        return {"name": "psycopg3", "connect": connect,
+                "integrity": (psycopg.IntegrityError,),
+                "offline": (psycopg.OperationalError,
+                            psycopg.InterfaceError)}
+    except ImportError:
+        raise RuntimeError(
+            "driver Postgres belum terpasang — jalankan "
+            "'pip install psycopg2-binary' dan tambahkan baris itu ke "
+            "requirements.txt")
+
+
+def _target_split(url):
+    """Ambil (host, nama basis data) dari URL tanpa menampilkan sandi."""
+    try:
+        from urllib.parse import urlsplit
+
+        parts = urlsplit(url)
+        host = parts.hostname or "server"
+        if parts.port:
+            host = host + ":" + str(parts.port)
+        return host, ((parts.path or "").lstrip("/") or "-")
+    except Exception:
+        return "server", "-"
+
+
+class PostgresDatabase:
+    """Postgres (mis. Supabase/Neon) — antarmuka sama dengan SQLiteDatabase.
+
+    Satu koneksi dipakai ulang dan dilindungi lock karena Streamlit melayani
+    beberapa sesi pada beberapa utas. Koneksi yang ditutup server (Supabase dan
+    Neon menutup koneksi yang lama menganggur) disambung ulang otomatis sekali.
+    """
+
+    mode = "PostgreSQL"
+
+    def __init__(self, url):
+        driver = _load_pg_driver()
+        self.driver = driver["name"]
+        self.note = ""
+        self.url = url
+        self.host, self.label = _target_split(url)
+        self.location = self.host
+        self._connect_fn = driver["connect"]
+        self._integrity_errors = driver["integrity"]
+        self._offline_errors = driver["offline"]
+        self._lock = threading.Lock()
+        self._open()
+        self._create_tables()
+        self._seed()
+
+    def _open(self):
+        self.conn = self._connect_fn(self.url)
+        try:
+            self.conn.autocommit = True     # tiap pernyataan langsung tersimpan
+        except Exception:
+            pass
+
+    def _run(self, sql, params=(), fetch=False):
+        """Jalankan satu pernyataan; koneksi mati otomatis dicoba ulang."""
+        with self._lock:
+            for attempt in (1, 2):
+                try:
+                    with self.conn.cursor() as cur:
+                        cur.execute(sql, params)
+                        rows = cur.fetchall() if fetch else []
+                    return [dict(row) for row in rows]
+                except self._offline_errors:
+                    if attempt == 2:
+                        raise
+                    self._open()
+
+    def _create_tables(self):
+        self._run(
+            "CREATE TABLE IF NOT EXISTS users ("
+            "id SERIAL PRIMARY KEY, nama TEXT NOT NULL, nim TEXT NOT NULL, "
+            "email TEXT NOT NULL UNIQUE, password TEXT NOT NULL, "
+            "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)")
+        self._run(
+            "CREATE TABLE IF NOT EXISTS students ("
+            "id SERIAL PRIMARY KEY, nama TEXT NOT NULL, "
+            "nim TEXT NOT NULL UNIQUE, prodi TEXT NOT NULL)")
+        self._run(
+            "CREATE TABLE IF NOT EXISTS simulations ("
+            "id SERIAL PRIMARY KEY, nama TEXT NOT NULL, nim TEXT NOT NULL, "
+            "minat TEXT, organisasi TEXT NOT NULL, waktu INTEGER NOT NULL, "
+            "beban TEXT NOT NULL, jam INTEGER NOT NULL, score INTEGER NOT NULL, "
+            "result TEXT NOT NULL, created_at TEXT NOT NULL)")
+
+    def _seed(self):
+        if self._run("SELECT COUNT(*) AS n FROM users")[0]["n"] == 0:
+            self._run(
+                "INSERT INTO users (nama, nim, email, password) "
+                "VALUES (%s, %s, %s, %s)",
+                ("Demo", "000000", "demo@decide.com", hash_password("demo123")))
+
+    # ---- users ----
+    def register_user(self, nama, nim, email, password):
+        try:
+            self._run("INSERT INTO users (nama, nim, email, password) "
+                      "VALUES (%s, %s, %s, %s)",
+                      (nama, nim, email, hash_password(password)))
+            return True, "Registrasi berhasil."
+        except self._integrity_errors:
+            return False, "Email sudah terdaftar."
+
+    def login(self, email, password):
+        rows = self._run(
+            "SELECT id, nama, nim, email FROM users "
+            "WHERE email = %s AND password = %s",
+            (email, hash_password(password)))
+        return rows[0] if rows else None
+
+    # ---- students (CRUD) ----
+    def list_students(self):
+        return self._run("SELECT id, nama, nim, prodi FROM students "
+                         "ORDER BY lower(nama)")
+
+    def add_student(self, nama, nim, prodi):
+        try:
+            self._run("INSERT INTO students (nama, nim, prodi) "
+                      "VALUES (%s, %s, %s)", (nama, nim, prodi))
+            return True, "Data mahasiswa ditambahkan."
+        except self._integrity_errors:
+            return False, "NIM sudah terdaftar."
+
+    def update_student(self, sid, nama, nim, prodi):
+        try:
+            self._run("UPDATE students SET nama = %s, nim = %s, prodi = %s "
+                      "WHERE id = %s", (nama, nim, prodi, sid))
+            return True, "Data mahasiswa diperbarui."
+        except self._integrity_errors:
+            return False, "NIM sudah dipakai mahasiswa lain."
+
+    def delete_student(self, sid):
+        self._run("DELETE FROM students WHERE id = %s", (sid,))
+
+    # ---- simulations ----
+    def list_simulations(self):
+        result = []
+        for row in self._run("SELECT * FROM simulations ORDER BY id"):
+            item = dict(row)
+            if isinstance(item["created_at"], str):
+                try:
+                    item["created_at"] = datetime.fromisoformat(
+                        item["created_at"])
+                except ValueError:
+                    pass
+            result.append(item)
+        return result
+
+    def add_simulation(self, record):
+        created = record["created_at"]
+        created = (created.isoformat() if isinstance(created, datetime)
+                   else str(created))
+        rows = self._run(
+            "INSERT INTO simulations (nama, nim, minat, organisasi, waktu, "
+            "beban, jam, score, result, created_at) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            (record["nama"], record["nim"], record["minat"],
+             record["organisasi"], record["waktu"], record["beban"],
+             record["jam"], record["score"], record["result"], created),
+            fetch=True)
+        return rows[0]["id"] if rows else None
+
+    def delete_simulation(self, sid):
+        self._run("DELETE FROM simulations WHERE id = %s", (sid,))
+
+    def count_low(self):
+        return self._run(
+            "SELECT COUNT(*) AS n FROM simulations WHERE score < 55")[0]["n"]
+
+    def ping(self):
+        """Uji koneksi (tombol TES / SAMBUNG ULANG DATABASE di Pengaturan)."""
+        try:
+            self._run("SELECT 1 AS ok")
+            return True
+        except Exception:
+            return False
+
+
+def make_database():
+    """Pilih backend: Postgres bila URL tersedia, kalau gagal -> SQLite.
+
+    Kegagalan Postgres (driver belum dipasang, URL salah, server tidur) tidak
+    mematikan aplikasi: pengguna tetap bisa memakai aplikasi dengan SQLite,
+    lengkap dengan catatan bahwa data bisa hilang saat aplikasi restart.
+    """
+    url = database_url()
+    if url:
+        try:
+            return PostgresDatabase(url)
+        except Exception as error:
+            db = SQLiteDatabase()
+            db.note = ("Gagal menyambung ke Postgres (" + str(error)[:150] +
+                       "). Untuk sementara data disimpan di SQLite sehingga "
+                       "akun dan hasil simulasi bisa hilang saat aplikasi "
+                       "restart.")
+            return db
+    return SQLiteDatabase()
+
+
 @st.cache_resource
 def get_db():
-    return SQLiteDatabase()
+    return make_database()
+
+
+def reconnect_db():
+    """Bangun ulang backend (tombol TES / SAMBUNG ULANG DATABASE)."""
+    try:
+        get_db.clear()
+    except Exception:
+        pass
+    try:
+        return get_db()
+    except Exception:
+        return None
 
 
 # ==================================================
@@ -330,6 +617,31 @@ h1, h2, h3, h4 { color: var(--ink); font-weight: 800; }
     background: var(--white) !important;
     color: var(--ink) !important;
 }
+/* Kolom angka tanpa tombol − / + : di decide.py kolom angka hanyalah entry
+   biasa (tanpa stepper), jadi tombol bawaan Streamlit disembunyikan dan ruang
+   kanannya dikembalikan ke kotak input supaya sama tinggi/lebar dengan input
+   teks lainnya. Bingkai tipis kontainer (1px) juga dibuang karena tidak ada di
+   input teks — kalau tidak, tampak garis/tepi tambahan di sekitar kolom angka. */
+[data-testid="stNumberInputStepUp"],
+[data-testid="stNumberInputStepDown"] { display: none !important; }
+div[data-testid="stNumberInputContainer"] {
+    border: 0 !important;
+    background: transparent !important;
+    padding: 0 !important;
+    gap: 0 !important;
+}
+div[data-testid="stNumberInputContainer"] > div:has(
+    > button[data-testid="stNumberInputStepUp"]) {
+    display: none !important;
+}
+div[data-testid="stNumberInputContainer"] div[data-baseweb="input"] {
+    width: 100% !important;
+}
+[data-testid="stNumberInput"] input {
+    width: 100% !important;
+    height: 38px !important;
+}
+
 div[data-baseweb="select"] > div {
     border: 2px solid var(--ink) !important;
     border-radius: 0 !important;
@@ -705,9 +1017,17 @@ div[data-testid="stSidebarContent"] {
 [class*="st-key-card_box_"] { box-shadow: 8px 8px 0 var(--ink) !important; }
 
 /* -- Tombol submit form berwarna (padanan NeoButton di dalam form) ----- */
+/* Dua lapis selektor: (1) kartu formulir — stabil karena memakai key milik
+   aplikasi sendiri; (2) pola bawaan Streamlit "FormSubmitter:<form>-<label>"
+   sebagai cadangan. Jadi warna tombol tidak hilang walau Streamlit mengubah
+   penamaan internalnya di versi lain. */
+[class*="st-key-card_sim_form"] [data-testid="stFormSubmitButton"] button,
+[class*="st-key-card_box_register"] [data-testid="stFormSubmitButton"] button,
 [class*="st-key-FormSubmitter-register_form"] button,
 [class*="st-key-FormSubmitter-sim_form"] button { background: var(--lavender) !important; }
+[class*="st-key-card_add_student"] [data-testid="stFormSubmitButton"] button,
 [class*="st-key-FormSubmitter-add_student"] button { background: var(--mint) !important; }
+[class*="st-key-card_edit_student"] [data-testid="stFormSubmitButton"] button,
 [class*="st-key-FormSubmitter-edit_student"] button { background: var(--yellow) !important; }
 """
 
@@ -1241,6 +1561,14 @@ def show_login(db):
                 st.session_state.auth_page = "register"
                 st.rerun()
         st.caption("Akun demo: demo@decide.com / demo123")
+        if db.mode == "SQLite":
+            # Terangkan kemungkinan akun "hilang" tanpa membingungkan pengguna.
+            st.caption(
+                "Catatan: penyimpanan saat ini SQLite. Bila aplikasi di-restart/"
+                "redeploy, akun yang sudah didaftarkan bisa terhapus sehingga "
+                "email Anda ditolak. Gunakan Postgres (lihat README) agar akun "
+                "permanen."
+            )
 
 
 def show_register(db):
@@ -1490,11 +1818,15 @@ def page_simulation(db):
             st.markdown('<div class="nb-eyebrow">01  |  Informasi Mahasiswa</div>',
                         unsafe_allow_html=True)
             with st.form("sim_form"):
-                c1, c2 = st.columns(2)
-                nama = c1.text_input("NAMA MAHASISWA")
-                nim = c2.text_input("NIM")
-                minat = c1.text_input("MINAT ORGANISASI")
-                organisasi = c2.text_input("NAMA ORGANISASI")
+                # Isian "NAMA ORGANISASI" dihapus (permintaan pengguna): cukup
+                # satu isian organisasi. Kolom `organisasi` di database diisi
+                # dari MINAT ORGANISASI supaya tabel riwayat, ekspor CSV, dan
+                # laporan per organisasi tetap berisi (lihat `record` di bagian
+                # bawah fungsi ini).
+                i1, i2, i3 = st.columns(3)
+                nama = i1.text_input("NAMA MAHASISWA")
+                nim = i2.text_input("NIM")
+                minat = i3.text_input("MINAT ORGANISASI")
                 st.markdown(
                     '<div class="nb-eyebrow" style="margin-top:12px;">'
                     "02  |  Penilaian Kesiapan</div>",
@@ -1514,8 +1846,8 @@ def page_simulation(db):
                     nama = nama.strip()
                     nim = nim.strip()
                     minat = minat.strip()
-                    organisasi = organisasi.strip()
-                    if not all([nama, nim, minat, organisasi]):
+                    organisasi = minat     # nama organisasi = minat organisasi
+                    if not all([nama, nim, minat]):
                         raise ValueError(
                             "Semua informasi mahasiswa harus diisi."
                         )
@@ -1832,14 +2164,24 @@ def page_settings(db):
         with card("storage"):
             st.markdown(card_title("Penyimpanan Data"), unsafe_allow_html=True)
             st.markdown(f"Mode: **{db.mode}**")
-            st.write("Berkas: `decide.db` (SQLite, folder aplikasi)")
-            st.caption(
-                "Data tersimpan pada berkas SQLite. Saat dideploy ke "
-                "Streamlit Community Cloud, berkas ini bersifat sementara "
-                "(ephemeral) — data bisa ter-reset saat redeploy/restart. "
-                "Untuk penyimpanan permanen gunakan basis data eksternal "
-                "(mis. Postgres/Supabase)."
-            )
+            if db.mode == "SQLite":
+                st.write(f"Berkas: `{db.label}` (SQLite, folder aplikasi)")
+                st.caption(
+                    "Data tersimpan pada berkas SQLite. Saat dideploy ke "
+                    "Streamlit Community Cloud berkas ini bersifat sementara "
+                    "(ephemeral) — data bisa ter-reset saat redeploy/restart, "
+                    "termasuk akun yang sudah didaftarkan. Agar akun menetap, "
+                    "pakai Postgres (lihat README_decide_web.md, bagian "
+                    "\"Akun permanen: Postgres\")."
+                )
+            else:
+                st.write(f"Server: `{db.location}` (Postgres, basis data "
+                         f"`{db.label}`)")
+                st.caption(
+                    "Akun dan hasil simulasi tersimpan permanen di server "
+                    "Postgres, jadi pengguna yang sudah mendaftar tetap bisa "
+                    "login walau aplikasi Cloud tidur atau di-redeploy."
+                )
 
     with c2:
         # Kartu kuning koneksi database (padanan page_settings di decide.py).
@@ -1850,8 +2192,8 @@ def page_settings(db):
                 f'margin:2px 0 10px;">Mode: {db.mode}</div>'
                 f'<div style="font-size:.85rem;line-height:1.7;">'
                 f"mode&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: {db.mode}<br>"
-                f"database&nbsp;&nbsp;: decide.db<br>"
-                f"lokasi&nbsp;&nbsp;&nbsp;&nbsp;: {BASE_DIR}</div>",
+                f"database&nbsp;&nbsp;: {db.label}<br>"
+                f"lokasi&nbsp;&nbsp;&nbsp;&nbsp;: {db.location}</div>",
                 unsafe_allow_html=True,
             )
             if st.session_state.get("db_error"):
@@ -1864,9 +2206,16 @@ def page_settings(db):
                 if st.button("TES / SAMBUNG ULANG DATABASE",
                              use_container_width=True):
                     if db.ping():
-                        st.success("Terhubung ke basis data SQLite.")
+                        st.success(f"Terhubung ke basis data {db.mode}.")
                     else:
-                        st.warning("Koneksi basis data gagal.")
+                        # Koneksi Postgres bisa mati setelah lama menganggur:
+                        # bangun ulang backend sebelum menyatakan gagal.
+                        fresh = reconnect_db()
+                        if fresh is not None and fresh.ping():
+                            st.success("Terhubung ulang ke basis data "
+                                       f"{fresh.mode}.")
+                        else:
+                            st.warning("Koneksi basis data gagal.")
 
 
 # ==================================================
@@ -1882,6 +2231,10 @@ def main():
     init_state()
     inject_css()
     db = get_db()
+    if getattr(db, "note", ""):
+        # Mis. Postgres gagal disambung -> aplikasi tetap jalan dengan SQLite
+        # beserta peringatan bahwa data bisa hilang saat restart.
+        st.warning(db.note)
 
     if st.session_state.user is None:
         page = st.session_state.auth_page
