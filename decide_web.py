@@ -558,6 +558,9 @@ def init_state():
     ss.setdefault("auth_page", "welcome")
     ss.setdefault("menu", "overview")
     ss.setdefault("nav", NAV_LABELS[0])
+    # Titipan navigasi dari tombol: dipasang ke `nav` di show_app SEBELUM
+    # radio sidebar dibuat (lihat komentar di go()).
+    ss.setdefault("pending_nav", None)
     ss.setdefault("result", None)
     today = date.today()
     ss.setdefault("cal_year", today.year)
@@ -565,9 +568,19 @@ def init_state():
 
 
 def go(page_key):
-    """Pindah halaman dashboard (dipakai tombol & radio sidebar)."""
+    """Pindah halaman dashboard (dipakai tombol & radio sidebar).
+
+    JANGAN menulis `st.session_state.nav` di sini: widget sidebar
+    (`st.radio(..., key="nav")`) sudah dibuat lebih dulu pada run ini, dan
+    Streamlit menolak penulisan session_state milik widget setelah widgetnya
+    dibuat (`StreamlitWidgetAlreadyInstantiatedError` pada Streamlit baru,
+    pesan lama "... cannot be modified after the widget ... is instantiated"
+    pada versi lama) sehingga halaman jadi eror.
+    Nilainya dititipkan ke `pending_nav`, lalu dipasang di `show_app`
+    SEBELUM radio dibuat.
+    """
     st.session_state.menu = page_key
-    st.session_state.nav = LABEL_BY_KEY[page_key]
+    st.session_state.pending_nav = LABEL_BY_KEY[page_key]
     st.rerun()
 
 
@@ -744,7 +757,10 @@ def show_login(db):
                 else:
                     st.session_state.user = user
                     st.session_state.menu = "overview"
-                    st.session_state.nav = NAV_LABELS[0]
+                    # Titip ke pending_nav (jangan tulis `nav` langsung): nilai
+                    # widget `key="nav"` baru boleh dipasang di show_app
+                    # sebelum radio sidebar dibuat.
+                    st.session_state.pending_nav = NAV_LABELS[0]
                     st.rerun()
         if st.button("Belum punya akun? Daftar sekarang",
                      use_container_width=True):
@@ -802,6 +818,14 @@ def show_register(db):
 
 def show_app(db):
     user = st.session_state.user
+    # Sinkronkan pilihan radio sidebar dengan navigasi lewat tombol.
+    # WAJIB dipasang SEBELUM widget `key="nav"` dibuat (lihat go()): menulis
+    # nilai widget setelah widgetnya instan akan memunculkan
+    # StreamlitWidgetAlreadyInstantiatedError di Streamlit versi baru.
+    pending = st.session_state.pending_nav
+    if pending is not None:
+        st.session_state.nav = pending
+        st.session_state.pending_nav = None
     with st.sidebar:
         st.markdown(logo_html(30), unsafe_allow_html=True)
         st.markdown("---")
