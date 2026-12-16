@@ -9,13 +9,18 @@ Tkinter `decide.py`, dibangun dengan **Streamlit** dan bergaya
 
 | Halaman | Isi |
 |---|---|
-| Welcome / Login / Register | Autentikasi (password di-hash SHA-256) |
-| Dashboard | Statistik, simulasi terbaru, grafik garis, donut distribusi, kalender, progress bar |
-| Simulasi | Form penilaian kesiapan → skor & rekomendasi |
-| Data Mahasiswa | Tambah / lihat / edit / hapus |
-| Riwayat | Tabel + filter + hapus + ekspor CSV |
+| Welcome / Login / Register | Autentikasi (password di-hash SHA-256), panel lavender + stiker 01–03 |
+| Dashboard | Statistik 2×2, simulasi terbaru (tab filter), grafik garis, donut + legenda chip, kalender, progress bar, aksi cepat |
+| Simulasi | Form penilaian kesiapan → skor & rekomendasi (kartu hasil ala modal desktop) |
+| Data Mahasiswa | Tambah / lihat / edit / hapus + tombol **BERSIHKAN** |
+| Riwayat | Tabel gaya Treeview + filter + hapus + ekspor CSV |
 | Laporan | Statistik, distribusi rekomendasi, rata-rata per organisasi |
-| Pengaturan | Info versi & penyimpanan data |
+| Pengaturan | Info versi, penyimpanan data, dan kartu kuning **KONEKSI DATABASE** + tombol tes koneksi |
+| Sidebar (semua halaman) | Logo berpanah, menu blok, pencarian, notifikasi, profil, kartu **Tips Keputusan**, tombol **« Ciutkan** |
+
+Desain web ini meniru aplikasi desktop `decide.py` (neo-brutalism: palet warna
+identik, border 2px ink, hard shadow, kisi skor putus-putus + area biru pada
+grafik garis, donat berlubang putih bertepi ink dengan angka total di tengah).
 
 **Akun demo:** `demo@decide.com` / `demo123`
 

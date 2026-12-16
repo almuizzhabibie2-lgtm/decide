@@ -382,9 +382,11 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
     table-layout:fixed; width:100%; }
 .nb-cal th { font-weight:700; color: var(--muted); padding:0 0 2px; font-size:.68rem;
     letter-spacing:.08em; text-transform:uppercase; }
+/* Sel hari biasa tanpa bingkai: di decide.py bingkai sel kosong = warna latar,
+   jadi kisi hanya terlihat pada hari ini / hari bertanda. */
 .nb-cal td { box-sizing:border-box; text-align:center; vertical-align:middle;
     padding:0; height:30px; font-size:.82rem; font-variant-numeric:tabular-nums;
-    border:1px solid rgba(18,18,18,.12); }
+    border:2px solid transparent; }
 .nb-cal td.blank { border-color: transparent; }
 .nb-cal td.today { background: var(--yellow); border:2px solid var(--ink); font-weight:800; }
 .nb-cal td.marked { background: var(--pink); border:2px solid var(--ink); font-weight:800; }
@@ -606,26 +608,35 @@ div[data-testid="stSidebarContent"] {
 .st-key-filter [role="radiogroup"] { display: flex; flex-wrap: wrap; gap: 8px; }
 .st-key-filter label[data-baseweb="radio"] {
     display: flex; align-items: center; gap: 8px;
-    border: 2px solid var(--ink); background: var(--white);
+    border: 2px solid transparent; background: var(--white);
     padding: 4px 12px; margin: 0; font-weight: 700; font-size: .82rem;
-    box-shadow: 3px 3px 0 var(--ink); cursor: pointer;
+    box-shadow: none; cursor: pointer;
 }
 .st-key-filter label[data-baseweb="radio"] > div:first-child { display: none; }
-.st-key-filter label[data-baseweb="radio"]:has(input:checked) { background: var(--yellow); }
+.st-key-filter label[data-baseweb="radio"]:hover {
+    background: var(--light); border-color: #D1C6FF;
+}
+/* Tab aktif kuning + border ink; tab lain polos seperti label di decide.py. */
+.st-key-filter label[data-baseweb="radio"]:has(input:checked) {
+    background: var(--yellow); border-color: var(--ink);
+}
 .st-key-filter label[data-baseweb="radio"] p { font-weight: 700; }
 
 /* -- DOM Streamlit 1.68+ : tab filter (data-testid="stRadioOption"). --- */
 .st-key-filter [role="radiogroup"] label[data-testid="stRadioOption"] {
     display: flex; align-items: center; gap: 8px;
-    border: 2px solid var(--ink); background: var(--white);
+    border: 2px solid transparent; background: var(--white);
     padding: 4px 12px; margin: 0; font-weight: 700; font-size: .82rem;
-    box-shadow: 3px 3px 0 var(--ink); cursor: pointer;
+    box-shadow: none; cursor: pointer;
 }
 .st-key-filter [role="radiogroup"] label[data-testid="stRadioOption"] > div > div:first-child {
     display: none;
 }
+.st-key-filter [role="radiogroup"] label[data-testid="stRadioOption"]:hover {
+    background: var(--light); border-color: #D1C6FF;
+}
 .st-key-filter [role="radiogroup"] label[data-testid="stRadioOption"][data-selected="true"] {
-    background: var(--yellow);
+    background: var(--yellow); border-color: var(--ink);
 }
 .st-key-filter [role="radiogroup"] label[data-testid="stRadioOption"] p {
     font-weight: 700;
@@ -651,6 +662,25 @@ div[data-testid="stSidebarContent"] {
     font-size: .82rem; font-weight: 700; }
 .nb-legend .chip { width: 12px; height: 12px; border: 2px solid var(--ink);
     display: inline-block; flex: none; }
+/* Legenda tegak (dipakai di samping donat, seperti draw_donut decide.py yang
+   menggambar chip legenda di kanan donat). */
+.nb-legend--col { flex-direction: column; gap: 6px; margin: 0; }
+/* Angka total di tengah lubang donat (padanan create_text di draw_donut).
+   Ditumpuk di atas grafik dengan margin negatif agar tidak menggeser tata
+   letak. Jarak antar-elemen kolom donat dinolkan lebih dulu supaya offset
+   -145px (tinggi grafik 230px, titik tengah donat = 10px di atas titik tengah
+   elemen, lalu angka total ditempatkan 6px di atas titik tengah donat seperti
+   create_text(cx, cy - 6) decide.py) tepat, dan tidak bergantung pada nilai
+   `gap` bawaan Streamlit yang bisa berbeda antar versi. */
+.st-key-card_chart_donut [data-testid="stColumn"] [data-testid="stVerticalBlock"],
+.st-key-card_chart_donut [data-testid="column"] [data-testid="stVerticalBlock"] {
+    gap: 0;
+}
+.nb-donut-center { text-align: center; position: relative; z-index: 2;
+    pointer-events: none; margin-top: -145px; line-height: 1.15; }
+.nb-donut-center b { font-size: 1.5rem; }
+.nb-donut-center span { display: block; font-size: .68rem; color: var(--muted);
+    font-weight: 700; }
 
 /* -- Kartu statistik ala decide.py: ikon kiri (kotak putih), teks kanan -- */
 .nb-stat { min-height: 100px; padding: 15px 16px; }
@@ -663,8 +693,13 @@ div[data-testid="stSidebarContent"] {
 .nb-stat .detail { font-size: .78rem; opacity: .82; }
 
 /* -- Judul kartu (menggantikan **tebal** bawaan markdown) -------------- */
-.nb-card-title { font-weight: 800; font-size: .98rem; color: var(--ink); }
-.nb-card-title .count { font-weight: 700; font-size: .84rem; color: var(--muted); }
+/* Judul kartu: judul di kiri, keterangan kecil rata kanan (decide.py:
+   lbl(...).pack(side="left") + lbl(...).pack(side="right")). */
+.nb-card-title { font-weight: 800; font-size: .98rem; color: var(--ink);
+    display: flex; justify-content: space-between; align-items: baseline;
+    gap: 10px; }
+.nb-card-title .count { font-weight: 700; font-size: .84rem; color: var(--muted);
+    text-align: right; }
 
 /* -- Bayangan 8px (kartu login/register di decide.py) ------------------ */
 [class*="st-key-card_box_"] { box-shadow: 8px 8px 0 var(--ink) !important; }
@@ -739,19 +774,28 @@ def logo_html(size=34, icon_only=False, center=False):
     """Logo DECIDE (padanan Logo.draw() di decide.py).
 
     Kotak kuning bertepi ink dengan bayangan hitam tergeser, dan tiga garis
-    keputusan dari titik bawah ke tengah lalu bercabang dua.
+    keputusan dari titik bawah ke tengah lalu bercabang dua (berujung panah,
+    sama dengan create_line(arrow=tk.LAST) di decide.py).
     """
     word = "" if icon_only else '<span class="word">DECIDE</span>'
     justify = "justify-content:center;" if center else ""
+    marker = (
+        f'<defs><marker id="nb-arrow" viewBox="0 0 8 8" refX="8" refY="4" '
+        f'markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" '
+        f'orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="{INK}"/></marker></defs>'
+    )
     return (
         f'<div class="nb-logo" style="{justify}">'
         f'<svg width="{size}" height="{size}" viewBox="0 0 38 38">'
+        f"{marker}"
         f'<rect x="5.5" y="5.5" width="30" height="30" fill="{INK}"/>'
         f'<rect x="2" y="2" width="30" height="30" fill="{C["yellow"]}" '
         f'stroke="{INK}" stroke-width="3"/>'
         f'<line x1="17" y1="29" x2="17" y2="17" stroke="{INK}" stroke-width="3"/>'
-        f'<line x1="17" y1="17" x2="7" y2="7" stroke="{INK}" stroke-width="3"/>'
-        f'<line x1="17" y1="17" x2="27" y2="7" stroke="{INK}" stroke-width="3"/>'
+        f'<line x1="17" y1="17" x2="7" y2="7" stroke="{INK}" stroke-width="3" '
+        f'marker-end="url(#nb-arrow)"/>'
+        f'<line x1="17" y1="17" x2="27" y2="7" stroke="{INK}" stroke-width="3" '
+        f'marker-end="url(#nb-arrow)"/>'
         f'</svg>{word}</div>'
     )
 
@@ -824,14 +868,19 @@ def nb_table(headers, rows, note=""):
     )
 
 
-def donut_legend(counts):
-    """Legenda chip di samping donat (padanan legend di decide.py)."""
+def donut_legend(counts, column=False):
+    """Legenda chip di samping donat (padanan legend di decide.py).
+
+    `column=True` menyusun chip tegak (dipakai saat legenda diletakkan di
+    sebelah kanan donat, sama seperti tata letak draw_donut desktop).
+    """
     items = "".join(
         f'<div class="item"><span class="chip" style="background:{color};">'
         f"</span>{name} ({n})</div>"
         for color, n, name in counts
     )
-    return f'<div class="nb-legend">{items}</div>'
+    cls = "nb-legend nb-legend--col" if column else "nb-legend"
+    return f'<div class="{cls}">{items}</div>'
 
 
 def riwayat_csv(rows):
@@ -956,16 +1005,26 @@ def line_chart(values):
         )
         return
     df = pd.DataFrame({"ke": list(range(1, len(values) + 1)), "skor": values})
+    # Sumbu: garis ink, kisi mendatar putus-putus pada 0/25/50/75/100 tanpa
+    # kisi tegak (padanan draw_line_chart di decide.py).
     base = alt.Chart(df).encode(
-        x=alt.X("ke:O", axis=alt.Axis(title="#", labelColor=INK, titleColor=INK)),
+        x=alt.X("ke:O", axis=alt.Axis(title="#", labelColor=INK,
+                                      titleColor=INK, grid=False,
+                                      domainColor=INK)),
         y=alt.Y("skor:Q", scale=alt.Scale(domain=[0, 100]),
-                axis=alt.Axis(title="skor", labelColor=INK, titleColor=INK)),
+                axis=alt.Axis(title="skor", values=[0, 25, 50, 75, 100],
+                              labelColor=INK, titleColor=INK,
+                              domainColor=INK, gridDash=[3, 3])),
     )
+    # Area biru muda di bawah garis + titik kotak kuning bertepi ink, sama
+    # dengan canvas desktop yang menggambar polygon biru2, garis ink 3px, dan
+    # penanda kotak kuning 12x12.
+    area = base.mark_area(color=C["blue2"])
     line = base.mark_line(color=INK, strokeWidth=3)
     pts = base.mark_point(filled=True, color=C["yellow"], size=90,
-                          stroke=INK, strokeWidth=2)
+                          stroke=INK, strokeWidth=2, shape="square")
     chart = (
-        (line + pts)
+        (area + line + pts)
         .properties(height=220, background=C["white"])
         .configure(background=C["white"])
         .configure_view(fill=C["white"], strokeWidth=0)
@@ -983,12 +1042,20 @@ def donut_chart(rec, mid, low, total):
         )
         return
     df = pd.DataFrame({
+        "Urut": [0, 1, 2],
         "Kategori": ["Rekomendasi", "Pertimbangan", "Persiapan"],
         "Jumlah": [rec, mid, low],
     })
-    chart = alt.Chart(df).mark_arc(
-        innerRadius=58, outerRadius=88, stroke=INK, strokeWidth=2
+    # Ukuran donat dipilih agar seluruh lingkaran muat di kolom kartu (sehingga
+    # Altair memusatkannya) dengan perbandingan sama dengan draw_donut
+    # decide.py: jari-jari lubang = 0.52 x jari-jari luar.
+    arc = alt.Chart(df).mark_arc(
+        innerRadius=29, outerRadius=55, stroke=INK, strokeWidth=2
     ).encode(
+        # Urutan tumpukan dipaksa sesuai urutan data (Rekomendasi, Pertimbangan,
+        # Persiapan) supaya potongan pertama mulai pukul 12 dan berjalan searah
+        # jarum jam, sama seperti draw_donut decide.py (mulai 90 derajat).
+        order=alt.Order("Urut:Q", sort="ascending"),
         theta=alt.Theta("Jumlah:Q", stack=True),
         color=alt.Color(
             "Kategori:N",
@@ -999,17 +1066,35 @@ def donut_chart(rec, mid, low, total):
             legend=None,
         ),
         tooltip=["Kategori", "Jumlah"],
-    ).properties(height=230, background=C["white"]).configure(
-        background=C["white"])
-    st.altair_chart(chart, use_container_width=True, theme=None)
-    st.markdown(
-        donut_legend([(C["mint"], rec, "Rekomendasi"),
-                      (C["yellow"], mid, "Pertimbangan"),
-                      (C["pink"], low, "Persiapan")])
-        + f"<div style='text-align:center;font-weight:800;font-size:1.3rem;"
-        f"margin-top:8px;'>{total} simulasi</div>",
-        unsafe_allow_html=True,
     )
+    # Lubang donat putih bertepi ink (padanan create_oval(fill=C["white"],
+    # outline=INK, width=2) di draw_donut decide.py).
+    hole = alt.Chart(pd.DataFrame({"Jumlah": [1]})).mark_arc(
+        innerRadius=0, outerRadius=29, color=C["white"], stroke=INK,
+        strokeWidth=2,
+    ).encode(theta=alt.Theta("Jumlah:Q", stack=True))
+    chart = (
+        alt.layer(arc, hole)
+        .properties(height=230, background=C["white"])
+        .configure(background=C["white"])
+    )
+    # Donat di kiri, legenda chip tegak di kanan, dan angka total di tengah
+    # lubang donat (padanan draw_donut + legenda kanvas di decide.py).
+    c_donut, c_legend = st.columns([1.4, 1], vertical_alignment="center")
+    with c_donut:
+        st.altair_chart(chart, use_container_width=True, theme=None)
+        st.markdown(
+            f'<div class="nb-donut-center"><b>{total}</b>'
+            f"<span>simulasi</span></div>",
+            unsafe_allow_html=True,
+        )
+    with c_legend:
+        st.markdown(
+            donut_legend([(C["mint"], rec, "Rekomendasi"),
+                          (C["yellow"], mid, "Pertimbangan"),
+                          (C["pink"], low, "Persiapan")], column=True),
+            unsafe_allow_html=True,
+        )
 
 
 def render_calendar(sims):
@@ -1687,10 +1772,10 @@ def page_reports(db):
 
     cols = st.columns(4)
     cards = [
-        ("TOTAL SIMULASI", str(total), "semua data", C["lavender"], ""),
-        ("RATA-RATA SKOR", f"{avg}%", "skor kesiapan", C["yellow"], ""),
-        ("SKOR TERTINGGI", str(best), "pernah dicapai", C["pink"], ""),
-        ("DIREKOMENDASIKAN", str(rec), "skor minimal 75", C["mint"], ""),
+        ("TOTAL SIMULASI", str(total), "", C["lavender"], ""),
+        ("RATA-RATA SKOR", f"{avg}%", "", C["yellow"], ""),
+        ("SKOR TERTINGGI", str(best), "", C["pink"], ""),
+        ("DIREKOMENDASIKAN", str(rec), "", C["mint"], ""),
     ]
     for col, (title, value, detail, color, icon) in zip(cols, cards):
         with col:
