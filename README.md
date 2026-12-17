@@ -16,8 +16,8 @@ Tkinter `decide.py`, dibangun dengan **Streamlit** dan bergaya
 | Riwayat | Tabel gaya Treeview setinggi jendela + tombol **EKSPOR CSV** & **HAPUS TERPILIH** di baris judul + filter pencarian |
 | Laporan | Statistik, distribusi rekomendasi, rata-rata per organisasi |
 | Pengaturan | Penyimpanan data + kartu kuning **KONEKSI DATABASE** + tombol tes koneksi |
-| Sidebar (semua halaman) | Logo berpanah, menu blok, kartu **Tips Keputusan**, tombol **« Ciutkan** |
-| Bilah atas (semua halaman) | Kolom pencarian (⌕ + hint *Enter untuk cari*), tombol notifikasi pink, kartu profil + tautan **Keluar** |
+| Sidebar (semua halaman) | Logo berpanah, menu blok, kartu **Tips Keputusan**, tombol **« Ciutkan** (lebar 300px → 118px, menu jadi ikon); status lipat sepenuhnya milik tombol ini — sidebar tidak bisa lenyap walau jendela diubah ukurannya |
+| Bilah atas (semua halaman) | Kolom pencarian (⌕ + hint *Enter untuk cari*), tombol notifikasi pink, kartu profil (avatar + nama + *Mahasiswa*, nama panjang dipotong elipsis) + tautan **Keluar** |
 
 Desain web ini meniru aplikasi desktop `decide.py` (neo-brutalism: palet warna
 identik, border 2px ink, hard shadow, kisi skor putus-putus + area biru pada

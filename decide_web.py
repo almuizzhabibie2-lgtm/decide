@@ -14,6 +14,7 @@ Deploy link publik (gratis): Streamlit Community Cloud
 import calendar
 import csv
 import hashlib
+import html
 import io
 import os
 import sqlite3
@@ -877,6 +878,39 @@ div[data-testid="stSidebarContent"] {
     min-height: calc(100vh - 34px);
 }
 
+/* -- Sidebar TIDAK BOLEH lenyap -----------------------------------------
+   Perbaikan keluhan "sidebar diciutkan lalu mau dibesarkan malah hilang":
+   Streamlit menyimpan status lipatnya sendiri dan menyembunyikan sidebar
+   dengan `transform: translateX(-300px)` + lebar 0 — aktif otomatis saat
+   jendela menyempit atau saat tombol lipat bawaan diklik, dan status itu ikut
+   terpakai ulang pada setiap run sehingga sidebar bisa lenyap walau tombol
+   « Ciutkan / » milik aplikasi belum pernah ditekan.
+   Dua lapis penangkal:
+     1) kapan pun Streamlit menganggap sidebar terbuka (aria-expanded="true"),
+        geser-sembunyi itu dinetralkan;
+     2) di lebar desktop (>= 790px — ambang tempat Streamlit memakai tata letak
+        desktop, diukur dari bundelnya) lebar minimum dikunci 300px dan tombol
+        lipat bawaan disembunyikan, sehingga status lipat sepenuhnya milik
+        tombol « Ciutkan / » aplikasi (padanan toggle_sidebar() decide.py).
+   Pada jendela sempit (< 790px) aturan (2) tidak dipakai supaya sidebar tetap
+   bisa dibuka-tutup sebagai panel geser bawaan Streamlit. */
+section[data-testid="stSidebar"][aria-expanded="true"] {
+    transform: none !important;
+    margin-left: 0 !important;
+    visibility: visible !important;
+}
+@media (min-width: 790px) {
+    section[data-testid="stSidebar"] {
+        transform: none !important;
+        margin-left: 0 !important;
+        visibility: visible !important;
+        min-width: 300px !important;
+    }
+    [data-testid="stSidebarCollapseButton"],
+    [data-testid="stSidebarCollapsedControl"],
+    [data-testid="collapsedControl"] { display: none !important; }
+}
+
 /* -- Menu navigasi: radio jadi blok (aktif kuning + border ink) --------- */
 .st-key-nav [data-testid="stWidgetLabel"] { display: none; }
 .st-key-nav [role="radiogroup"] { display: flex; flex-direction: column; gap: 6px; }
@@ -1061,6 +1095,28 @@ div[data-testid="stSidebarContent"] {
     border: 0 !important; background: transparent !important;
     height: 44px !important; padding: 0 !important;
 }
+/* Susunan bilah atas: kotak cari melar, tombol notifikasi dan kartu profil
+   selebar isinya (grid, bukan kolom proporsional). Dengan begitu kartu profil
+   tidak pernah terpotong/terdorong keluar layar saat jendela menyempit. */
+.st-key-topbar [data-testid="stHorizontalBlock"],
+.st-key-topbar [data-testid="horizontalBlock"] {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 10px; align-items: start;
+}
+.st-key-topbar [data-testid="stColumn"],
+.st-key-topbar [data-testid="column"] {
+    width: auto !important; flex: none !important; min-width: 0 !important;
+    justify-self: stretch;
+}
+.st-key-search div[data-baseweb="input"] { min-width: 0 !important; }
+/* Hint "Enter untuk cari" dilepas saat jendela sempit supaya isian cari tetap
+   punya ruang (padanan label yang hanya tampil saat bilah cukup lebar). */
+@media (max-width: 1050px) {
+    .st-key-search [data-testid="stTextInputRootElement"]::after,
+    .st-key-search div[data-baseweb="input"]::after { content: none; }
+    .nb-profile-name { max-width: 120px; }
+}
 .st-key-notif [data-testid="stPopoverButton"] {
     min-height: 54px; justify-content: center; font-weight: 800;
 }
@@ -1069,15 +1125,47 @@ div[data-testid="stSidebarContent"] {
 .st-key-notif [data-testid="stPopoverButton"] [aria-hidden="true"] {
     display: none !important;
 }
+/* Kartu profil bilah atas. Dahulu isinya memakai white-space:nowrap sehingga
+   saat jendela menyempit kartu memanjang keluar kolom dan namanya terpotong
+   (hanya sebagian huruf yang terlihat). Sekarang kolom kartu selebar isinya
+   dan nama dipotong rapi dengan elipsis. */
 .st-key-card_flat_profile {
-    padding: 11px 14px;
+    padding: 8px 12px;
     margin-right: 10px !important;    /* ruang untuk bayangan 5px */
     margin-bottom: 4px !important;
+    min-width: 0;
 }
-.st-key-card_flat_profile > div { white-space: nowrap; }
+/* Streamlit memasang margin-bottom: -16px pada wadah markdown (ganti rugi
+   jarak antar-elemen). Di kartu pendek seperti kartu profil margin itu membuat
+   baris "Mahasiswa" terpotong oleh tepi kartu, jadi di sini dinolkan. */
+.st-key-card_flat_profile [data-testid="stMarkdownContainer"],
+.st-key-card_flat_profile .stMarkdown,
+.st-key-card_flat_profile > div { margin-bottom: 0 !important; overflow: visible; }
+.nb-profile-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.nb-profile-avatar {
+    width: 34px; height: 34px; border-radius: 50%; flex: none;
+    background: var(--lavender); border: 2px solid var(--ink);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; line-height: 1;
+}
+.nb-profile-text { min-width: 0; }
+.nb-profile-name {
+    font-weight: 800; font-size: .9rem; line-height: 1.25;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    max-width: 190px;
+}
+.nb-profile-role {
+    font-size: .74rem; line-height: 1.25; color: var(--muted) !important;
+    white-space: nowrap;
+}
+/* Tautan "Keluar" sejajar kotak kartu profil (margin kanan sama 10px) supaya
+   teksnya benar-benar berada di tengah bawah kartu, bukan tergeser. */
+.st-key-btn_link_topbar_keluar { margin-right: 10px !important; }
 .st-key-btn_link_topbar_keluar button {
     padding: 0 !important; margin: 0 !important; min-height: 0 !important;
+    justify-content: center !important; padding-left: 0 !important;
 }
+.st-key-btn_link_topbar_keluar button p { font-size: .82rem; }
 
 /* -- Tinggi kartu/tabel mengikuti tinggi jendela (padanan Treeview yang
       dipasang fill="both", expand=True di decide.py) ------------------- */
@@ -1107,7 +1195,10 @@ div[data-testid="stSidebarContent"] {
 # lebar kartu 236 -> 84, logo tanpa kata DECIDE, label menu rata tengah,
 # kartu Tips Keputusan disembunyikan).
 NB_CSS_COLLAPSED = """
-section[data-testid="stSidebar"] { min-width: 118px !important; width: 118px !important; }
+section[data-testid="stSidebar"],
+section[data-testid="stSidebar"][aria-expanded] {
+    min-width: 118px !important; width: 118px !important;
+}
 div[data-testid="stSidebarContent"] {
     margin: 16px 6px 18px 8px !important; padding: 10px 6px 12px !important;
 }
@@ -1312,16 +1403,23 @@ def hbar(label, percent, color):
 
 
 def profile_html(user):
+    """Kartu profil bilah atas (padanan bagian profil build_topbar decide.py).
+
+    Memakai kelas .nb-profile-* agar tata letaknya rapi: avatar bulat, nama
+    tebal, dan peran "Mahasiswa" di bawahnya. Nama dipotong dengan elipsis bila
+    ruang sempit (dulu kartu ini memanjang keluar kolom dan namanya cuma
+    terlihat sebagian), dan di-escape supaya nama bertanda `<` tidak merusak
+    HTML kartu.
+    """
     nama = (user or {}).get("nama") or "Mahasiswa"
-    initial = nama[:1].upper()
+    nama_esc = html.escape(nama)
     return (
-        f'<div style="display:flex;align-items:center;gap:10px;">'
-        f'<div style="width:38px;height:38px;border-radius:50%;'
-        f'background:{C["lavender"]};border:2px solid {INK};display:flex;'
-        f'align-items:center;justify-content:center;font-weight:800;">{initial}</div>'
-        f'<div><div style="font-weight:700;">{nama}</div>'
-        f'<div style="font-size:.76rem;color:{C["muted"]};">Mahasiswa</div></div>'
-        f'</div>'
+        '<div class="nb-profile-row">'
+        f'<div class="nb-profile-avatar">{html.escape(nama[:1].upper())}</div>'
+        '<div class="nb-profile-text">'
+        f'<div class="nb-profile-name" title="{nama_esc}">{nama_esc}</div>'
+        '<div class="nb-profile-role">Mahasiswa</div>'
+        "</div></div>"
     )
 
 
@@ -1724,33 +1822,37 @@ def topbar(db):
     """
     user = st.session_state.user or {}
 
-    col_search, col_notif, col_profile = st.columns([7.7, 0.8, 1.5])
+    # Dibungkus container berkey "topbar": CSS memasangnya sebagai grid
+    # (cari melar · notifikasi & profil selebar isinya) supaya kartu profil
+    # tidak terpotong saat jendela menyempit.
+    with st.container(key="topbar"):
+        col_search, col_notif, col_profile = st.columns([8, 1, 2])
 
-    with col_search:
-        st.text_input("cari", key="search", label_visibility="collapsed",
-                      placeholder="", on_change=_submit_search)
+        with col_search:
+            st.text_input("cari", key="search", label_visibility="collapsed",
+                          placeholder="", on_change=_submit_search)
 
-    with col_notif:
-        with st.popover(f"⚑  {db.count_low()}", use_container_width=True,
-                        key="notif"):
-            low_sims = [s for s in db.list_simulations() if s["score"] < 55]
-            if not low_sims:
-                st.write("Tidak ada simulasi yang perlu persiapan.")
-            else:
-                st.write("Skor di bawah 55:")
-                for s in low_sims[-8:]:
-                    st.write(f"{s['nama']} — {s['organisasi']} ({s['score']})")
+        with col_notif:
+            with st.popover(f"⚑  {db.count_low()}", use_container_width=True,
+                            key="notif"):
+                low_sims = [s for s in db.list_simulations() if s["score"] < 55]
+                if not low_sims:
+                    st.write("Tidak ada simulasi yang perlu persiapan.")
+                else:
+                    st.write("Skor di bawah 55:")
+                    for s in low_sims[-8:]:
+                        st.write(f"{s['nama']} — {s['organisasi']} ({s['score']})")
 
-    with col_profile:
-        with card("flat_profile"):
-            st.markdown(profile_html(user), unsafe_allow_html=True)
-        # Tautan kecil di bawah kartu profil (versi web harus punya jalan
-        # keluar; aplikasi desktop cukup ditutup jendelanya).
-        with btn_zone("topbar_keluar", "link"):
-            if st.button("Keluar", key="keluar", use_container_width=True):
-                st.session_state.user = None
-                st.session_state.auth_page = "welcome"
-                st.rerun()
+        with col_profile:
+            with card("flat_profile"):
+                st.markdown(profile_html(user), unsafe_allow_html=True)
+            # Tautan kecil di bawah kartu profil (versi web harus punya jalan
+            # keluar; aplikasi desktop cukup ditutup jendelanya).
+            with btn_zone("topbar_keluar", "link"):
+                if st.button("Keluar", key="keluar", use_container_width=True):
+                    st.session_state.user = None
+                    st.session_state.auth_page = "welcome"
+                    st.rerun()
 
 
 def show_app(db):
