@@ -92,6 +92,18 @@ def categorize(score):
     return CAT_LOW
 
 
+# Bobot penilaian kesiapan halaman Simulasi.
+# Isian "WAKTU LUANG PER MINGGU (JAM)" (dulu maks. 30 poin) dan "JAM KEGIATAN
+# ORGANISASI PER MINGGU" (dulu maks. 25 poin) sudah dihapus dari formulir, jadi
+# poin keduanya dilebur ke bobot beban akademik agar rentang skor tetap 0-100
+# dan ambang 75/55 tetap bermakna:
+#   Ringan 85 + 15 = 100  -> Sangat direkomendasikan
+#   Sedang 50 + 15 =  65  -> Perlu pertimbangan
+#   Berat  20 + 15 =  35  -> Perlu persiapan
+BEBAN_POIN = {"Ringan": 85, "Sedang": 50, "Berat": 20}
+NILAI_DASAR = 15
+
+
 def fmt_dt(value):
     if isinstance(value, datetime):
         return value.strftime("%d-%m-%Y %H:%M")
@@ -2059,14 +2071,12 @@ def page_simulation(db):
                     "02  |  Penilaian Kesiapan</div>",
                     unsafe_allow_html=True,
                 )
-                p1, p2 = st.columns(2)
-                waktu = p1.number_input("WAKTU LUANG PER MINGGU (JAM)",
-                                        min_value=0, step=1, value=0)
-                beban = p2.selectbox("BEBAN AKADEMIK",
+                # Isian "WAKTU LUANG PER MINGGU (JAM)" dan "JAM KEGIATAN
+                # ORGANISASI PER MINGGU" dihapus, jadi beban akademik adalah
+                # satu-satunya penilaian: dropdown ditampilkan selebar kartu
+                # supaya tidak ada separuh baris yang kosong.
+                beban = st.selectbox("BEBAN AKADEMIK",
                                      ["Ringan", "Sedang", "Berat"])
-                p3, _spare = st.columns(2)
-                jam = p3.number_input("JAM KEGIATAN ORGANISASI PER MINGGU",
-                                      min_value=0, step=1, value=0)
                 # Tombol rata kanan (padanan grid(sticky="e") di decide.py).
                 _gap, sub = st.columns([2, 1])
                 submitted = sub.form_submit_button("ANALISIS KEPUTUSAN   →",
@@ -2081,19 +2091,17 @@ def page_simulation(db):
                         raise ValueError(
                             "Semua informasi mahasiswa harus diisi."
                         )
-                    waktu = to_int(waktu, "Waktu luang")
-                    jam = to_int(jam, "Jam kegiatan organisasi")
-                    score = (
-                        min(waktu * 3, 30)
-                        + {"Ringan": 30, "Sedang": 20, "Berat": 10}[beban]
-                        + max(0, 25 - jam)
-                        + 15
-                    )
-                    score = min(100, max(0, score))
+                    # Skor = bobot beban akademik + nilai dasar (BEBAN_POIN /
+                    # NILAI_DASAR di atas): Ringan 100, Sedang 65, Berat 35.
+                    # Rentang 0-100 dan ambang kategori 75/55 tidak berubah.
+                    score = min(100, max(0, BEBAN_POIN[beban] + NILAI_DASAR))
                     record = {
                         "nama": nama, "nim": nim, "minat": minat,
-                        "organisasi": organisasi, "waktu": waktu,
-                        "beban": beban, "jam": jam, "score": score,
+                        "organisasi": organisasi,
+                        # Kolom `waktu`/`jam` tetap ada di skema DB (riwayat lama
+                        # tetap terbaca); isian jam-per-minggu sudah dihapus jadi
+                        # baris baru ditulis 0.
+                        "waktu": 0, "beban": beban, "jam": 0, "score": score,
                         "result": categorize(score),
                         "created_at": datetime.now().replace(microsecond=0),
                     }
@@ -2111,10 +2119,9 @@ def page_simulation(db):
                 'margin:2px 0 8px;">Komponen penilaian</div>',
                 unsafe_allow_html=True,
             )
-            for text in ["• Waktu luang (maks. 30 poin)",
-                         "• Beban akademik (10 - 30 poin)",
-                         "• Jam organisasi (makin kecil makin baik)",
-                         "• Nilai dasar 15 poin"]:
+            for text in (["• Beban akademik {} ({} poin)".format(k, v)
+                          for k, v in BEBAN_POIN.items()]
+                         + ["• Nilai dasar {} poin".format(NILAI_DASAR)]):
                 st.write(text)
             st.markdown(
                 f'<div style="border-top:2px solid {INK};margin:12px 0 10px;">'
@@ -2143,12 +2150,12 @@ def show_result(record):
     cat = categorize(score)
     color = CAT_COLOR[cat]
     advice = {
-        CAT_REC: "Waktu dan beban akademikmu mendukung. Kamu siap bergabung, "
-                 "tetap jaga keseimbangan.",
+        CAT_REC: "Beban akademikmu mendukung. Kamu siap bergabung, tetap jaga "
+                 "keseimbangan waktu.",
         CAT_MID: "Kamu bisa bergabung, tetapi atur jadwal dengan hati-hati dan "
                  "pertimbangkan peran yang lebih ringan.",
-        CAT_LOW: "Beban saat ini cukup berat. Pertimbangkan menunda atau "
-                 "mengurangi jam kegiatan organisasi.",
+        CAT_LOW: "Beban akademik saat ini cukup berat. Pertimbangkan menunda "
+                 "dulu atau memilih keterlibatan yang sangat ringan.",
     }[cat]
 
     st.markdown("---")

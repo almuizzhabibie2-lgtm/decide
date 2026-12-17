@@ -11,7 +11,7 @@ Tkinter `decide.py`, dibangun dengan **Streamlit** dan bergaya
 |---|---|
 | Welcome / Login / Register | Autentikasi (password di-hash SHA-256), panel lavender + stiker 01–03 |
 | Dashboard | Statistik 2×2, simulasi terbaru (tab filter), grafik garis, donut + legenda chip, kalender, progress bar, aksi cepat |
-| Simulasi | Form penilaian kesiapan (nama, NIM, minat organisasi, nama organisasi, waktu luang, beban akademik, jam organisasi) → skor & rekomendasi (kartu hasil ala modal desktop) |
+| Simulasi | Form penilaian kesiapan (nama, NIM, minat organisasi, nama organisasi, beban akademik) → skor & rekomendasi (kartu hasil ala modal desktop); isian *jam per minggu* (waktu luang & jam organisasi) sudah dihapus |
 | Data Mahasiswa | Satu kartu: isian nama/NIM/program studi + tombol kecil **+ TAMBAH / EDIT / HAPUS / BERSIHKAN**, lalu tabel gaya Treeview setinggi jendela |
 | Riwayat | Tabel gaya Treeview setinggi jendela + tombol **EKSPOR CSV** & **HAPUS TERPILIH** di baris judul + filter pencarian |
 | Laporan | Statistik, distribusi rekomendasi, rata-rata per organisasi |
@@ -28,10 +28,18 @@ grafik garis, donat berlubang putih bertepi ink dengan angka total di tengah).
 ## Rumus skor
 
 ```
-score = min(waktu*3, 30) + {Ringan:30, Sedang:20, Berat:10}[beban]
-        + max(0, 25 - jam) + 15            # dibatasi 0..100
+score = {Ringan: 85, Sedang: 50, Berat: 20}[beban] + 15   # dibatasi 0..100
 >=75 Sangat direkomendasikan | >=55 Perlu pertimbangan | <55 Perlu persiapan
 ```
+
+Isian *waktu luang per minggu* (dulu maks. 30 poin) dan *jam kegiatan organisasi
+per minggu* (dulu maks. 25 poin) sudah dihapus dari formulir; poin keduanya
+dilebur ke bobot **beban akademik** (Ringan 85 / Sedang 50 / Berat 20) + nilai
+dasar 15 sehingga skor tetap 0–100 dan ambang 75/55 tetap membagi tiga kategori
+(**100 / 65 / 35**). Bobot ini dibaca dari konstanta `BEBAN_POIN` dan
+`NILAI_DASAR` di `decide_web.py`, jadi panel panduan di halaman Simulasi selalu
+sama dengan rumusnya. Baris riwayat lama (skor dari rumus lama) tetap tampil
+apa adanya.
 
 ## Menjalankan lokal
 
