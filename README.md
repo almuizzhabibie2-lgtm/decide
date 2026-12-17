@@ -9,13 +9,19 @@ Tkinter `decide.py`, dibangun dengan **Streamlit** dan bergaya
 
 | Halaman | Isi |
 |---|---|
-| Welcome / Login / Register | Autentikasi (password di-hash SHA-256) |
-| Dashboard | Statistik, simulasi terbaru, grafik garis, donut distribusi, kalender, progress bar |
-| Simulasi | Form penilaian kesiapan → skor & rekomendasi |
-| Data Mahasiswa | Tambah / lihat / edit / hapus |
-| Riwayat | Tabel + filter + hapus + ekspor CSV |
+| Welcome / Login / Register | Autentikasi (password di-hash SHA-256), panel lavender + stiker 01–03 |
+| Dashboard | Statistik 2×2, simulasi terbaru (tab filter), grafik garis, donut + legenda chip, kalender, progress bar, aksi cepat |
+| Simulasi | Form penilaian kesiapan (nama, NIM, minat organisasi, nama organisasi, waktu luang, beban akademik, jam organisasi) → skor & rekomendasi (kartu hasil ala modal desktop) |
+| Data Mahasiswa | Satu kartu: isian nama/NIM/program studi + tombol kecil **+ TAMBAH / EDIT / HAPUS / BERSIHKAN**, lalu tabel gaya Treeview setinggi jendela |
+| Riwayat | Tabel gaya Treeview setinggi jendela + tombol **EKSPOR CSV** & **HAPUS TERPILIH** di baris judul + filter pencarian |
 | Laporan | Statistik, distribusi rekomendasi, rata-rata per organisasi |
-| Pengaturan | Info versi & penyimpanan data |
+| Pengaturan | Penyimpanan data + kartu kuning **KONEKSI DATABASE** + tombol tes koneksi |
+| Sidebar (semua halaman) | Logo berpanah, menu blok, kartu **Tips Keputusan**, tombol **« Ciutkan** |
+| Bilah atas (semua halaman) | Kolom pencarian (⌕ + hint *Enter untuk cari*), tombol notifikasi pink, kartu profil + tautan **Keluar** |
+
+Desain web ini meniru aplikasi desktop `decide.py` (neo-brutalism: palet warna
+identik, border 2px ink, hard shadow, kisi skor putus-putus + area biru pada
+grafik garis, donat berlubang putih bertepi ink dengan angka total di tengah).
 
 **Akun demo:** `demo@decide.com` / `demo123`
 
@@ -48,8 +54,21 @@ Secara singkat:
 
 ## Penyimpanan data
 
-Data disimpan pada SQLite (`decide.db`). Pada Streamlit Cloud berkas ini
-bersifat **ephemeral** (bisa ter-reset saat restart/redeploy). Untuk
-penyimpanan permanen, ganti kelas `SQLiteDatabase` dengan basis data
-eksternal (mis. Postgres/Supabase) — antarmukanya sengaja dibuat mirip
+Secara bawaan data disimpan pada SQLite (`decide.db`). Pada Streamlit Cloud
+berkas ini bersifat **ephemeral** (bisa ter-reset saat restart/redeploy),
+sehingga akun yang sudah didaftarkan pun bisa hilang.
+
+**Agar akun permanen**, sediakan URL Postgres gratis (Supabase/Neon) lalu isi
+lewat **Manage app → Settings → Secrets**:
+
+```toml
+DATABASE_URL = "postgresql://user:sandi@host:5432/nama_db?sslmode=require"
+```
+
+Aplikasi otomatis memakai Postgres (tabel + akun demo dibuat sendiri) dan halaman
+**Pengaturan** akan menampilkan **Mode: PostgreSQL**. Bila URL salah atau driver
+belum ada, aplikasi tetap jalan dengan SQLite disertai peringatan. Driver
+`psycopg2-binary` sudah tercantum di `requirements.txt`. Selengkapnya lihat
+`PANDUAN_DEPLOY_STREAMLIT.md` (Langkah 4b) dan `README_decide_web.md` (bagian
+*Akun permanen: Postgres*). Antarmuka kelas sengaja dibuat mirip
 `MySQLDatabase` pada `decide.py`.

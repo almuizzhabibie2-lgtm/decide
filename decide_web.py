@@ -872,7 +872,9 @@ div[data-testid="stSidebarContent"] {
     margin: 16px 12px 18px 14px;
     padding: 12px 12px 16px;
     overflow: visible;
-    height: auto;
+    /* Kartu sidebar setinggi jendela (decide.py: frame sidebar fill="both",
+       expand=True) dan tidak ikut menggulir (padanan grid_propagate(False)). */
+    min-height: calc(100vh - 34px);
 }
 
 /* -- Menu navigasi: radio jadi blok (aktif kuning + border ink) --------- */
@@ -1025,10 +1027,80 @@ div[data-testid="stSidebarContent"] {
 [class*="st-key-card_box_register"] [data-testid="stFormSubmitButton"] button,
 [class*="st-key-FormSubmitter-register_form"] button,
 [class*="st-key-FormSubmitter-sim_form"] button { background: var(--lavender) !important; }
-[class*="st-key-card_add_student"] [data-testid="stFormSubmitButton"] button,
-[class*="st-key-FormSubmitter-add_student"] button { background: var(--mint) !important; }
-[class*="st-key-card_edit_student"] [data-testid="stFormSubmitButton"] button,
-[class*="st-key-FormSubmitter-edit_student"] button { background: var(--yellow) !important; }
+/* Tombol "+ TAMBAH" di halaman Data Mahasiswa kini tombol biasa (bukan submit
+   form: formnya dihapus agar tombolnya kecil dan sebaris dengan EDIT/HAPUS/
+   BERSIHKAN seperti decide.py). */
+
+/* -- Bilah atas: padanan build_topbar() decide.py ---------------------- */
+/* Kotak pencarian (ikon ⌕ + hint "Enter untuk cari" rata kanan), tombol
+   notifikasi pink, lalu kartu profil. Tombol "Keluar" duduk di dalam kartu
+   profil karena versi web harus punya jalan keluar — aplikasi desktop cukup
+   ditutup jendelanya. */
+.st-key-search [data-testid="stTextInputRootElement"],
+.st-key-search div[data-baseweb="input"] {
+    display: flex; align-items: center;
+    background: var(--white) !important;
+    border: 2px solid var(--ink) !important;
+    border-radius: 0 !important;
+    box-shadow: 5px 5px 0 var(--ink) !important;
+    min-height: 54px; padding: 0 12px !important;
+}
+.st-key-search [data-testid="stTextInputRootElement"]::before,
+.st-key-search div[data-baseweb="input"]::before {
+    content: "⌕"; flex: none; margin-right: 8px;
+    font-size: 1.2rem; font-weight: 800;
+}
+.st-key-search [data-testid="stTextInputRootElement"]::after,
+.st-key-search div[data-baseweb="input"]::after {
+    content: "Enter untuk cari"; flex: none; margin-left: 10px;
+    font-size: .7rem; font-weight: 700; color: var(--muted);
+}
+.st-key-search [data-baseweb="base-input"] { flex: 1; min-width: 0; }
+.st-key-search input {
+    flex: 1; width: 100%; min-width: 0;
+    border: 0 !important; background: transparent !important;
+    height: 44px !important; padding: 0 !important;
+}
+.st-key-notif [data-testid="stPopoverButton"] {
+    min-height: 54px; justify-content: center; font-weight: 800;
+}
+.st-key-notif [data-testid="stPopoverButton"] p { white-space: nowrap; }
+/* Panah buka-tutup bawaan popover tidak ada di tombol notifikasi decide.py. */
+.st-key-notif [data-testid="stPopoverButton"] [aria-hidden="true"] {
+    display: none !important;
+}
+.st-key-card_flat_profile {
+    padding: 11px 14px;
+    margin-right: 10px !important;    /* ruang untuk bayangan 5px */
+    margin-bottom: 4px !important;
+}
+.st-key-card_flat_profile > div { white-space: nowrap; }
+.st-key-btn_link_topbar_keluar button {
+    padding: 0 !important; margin: 0 !important; min-height: 0 !important;
+}
+
+/* -- Tinggi kartu/tabel mengikuti tinggi jendela (padanan Treeview yang
+      dipasang fill="both", expand=True di decide.py) ------------------- */
+.st-key-card_list_students .nb-table-scroll {
+    min-height: calc(100vh - 430px); max-height: calc(100vh - 430px);
+}
+.st-key-card_history_table .nb-table-scroll {
+    min-height: calc(100vh - 320px); max-height: calc(100vh - 320px);
+}
+.st-key-card_sim_form, .st-key-card_yellow_guide {
+    min-height: calc(100vh - 330px);
+}
+
+/* -- Tombol « Ciutkan / » polos (di decide.py ini label biasa) --------- */
+.st-key-nav_collapse button, .st-key-nav_expand button {
+    background: transparent !important; border: 0 !important;
+    box-shadow: none !important; font-weight: 800 !important;
+    color: var(--ink) !important;
+}
+.st-key-nav_collapse button:hover, .st-key-nav_expand button:hover {
+    background: transparent !important; box-shadow: none !important;
+    transform: none !important;
+}
 """
 
 # Gaya tambahan saat sidebar diciutkan (padanan toggle_sidebar() di decide.py:
@@ -1065,11 +1137,10 @@ div[data-testid="stSidebarContent"] {
 .st-key-nav [role="radiogroup"] > div:nth-child(5) label::before { content: "◔"; }
 .st-key-nav [role="radiogroup"] > label:nth-child(6)::before,
 .st-key-nav [role="radiogroup"] > div:nth-child(6) label::before { content: "⚙"; }
-.st-key-search, .st-key-card_flat_profile, .st-key-card_yellow_tips { display: none; }
-.st-key-notif [data-testid="stPopoverButton"] p { font-size: 0 !important; }
-.st-key-notif [data-testid="stPopoverButton"] p::after {
-    content: "⚑"; font-size: 1rem;
-}
+/* Hanya kartu Tips Keputusan yang disembunyikan saat sidebar diciutkan
+   (padanan `if not self.collapsed` di decide.py). Kotak pencarian, notifikasi,
+   dan profil kini tinggal di bilah atas, jadi tidak ikut disembunyikan. */
+.st-key-card_yellow_tips { display: none; }
 """
 
 
@@ -1290,6 +1361,16 @@ def init_state():
     ss.setdefault("collapsed", False)
     # Penanda BERSIHKAN: kunci widget formulir digeser agar kolom terisi ulang.
     ss.setdefault("form_reset", 0)
+    # Baris tabel yang dipilih (padanan klik baris Treeview di decide.py).
+    # Streamlit tidak bisa mengklik baris tabel HTML, jadi pilihan baris
+    # disimpan lewat pemilih baris yang hanya tampil bila ada data.
+    ss.setdefault("picked_student", None)
+    ss.setdefault("picked_sim", None)
+    ss.setdefault("student_index", {})
+    ss.setdefault("sim_index", {})
+    # Perintah "buang pilihan baris": dipasang di awal halaman sebelum widget
+    # pemilih diciptakan (lihat page_students/page_history).
+    ss.setdefault("clear_pick", False)
     today = date.today()
     ss.setdefault("cal_year", today.year)
     ss.setdefault("cal_month", today.month)
@@ -1620,28 +1701,37 @@ def show_register(db):
 # DASHBOARD (shell + sidebar)
 # ==================================================
 
-def show_app(db):
-    user = st.session_state.user
-    # Sinkronkan pilihan radio sidebar dengan navigasi lewat tombol.
-    # WAJIB dipasang SEBELUM widget `key="nav"` dibuat (lihat go()): menulis
-    # nilai widget setelah widgetnya instan akan memunculkan
-    # StreamlitWidgetAlreadyInstantiatedError di Streamlit versi baru.
-    pending = st.session_state.pending_nav
-    if pending is not None:
-        st.session_state.nav = pending
-        st.session_state.pending_nav = None
-    with st.sidebar:
-        collapsed = st.session_state.collapsed
-        st.markdown(logo_html(34, icon_only=collapsed), unsafe_allow_html=True)
-        choice = st.radio("NAVIGASI", NAV_LABELS, key="nav")
-        st.session_state.menu = NAV_KEYS[NAV_LABELS.index(choice)]
+def _submit_search():
+    """Enter di kolom pencarian (padanan on_search di decide.py).
 
-        st.markdown("---")
-        st.text_input("⌕  Cari nama / NIM", key="search",
-                      placeholder="Enter untuk cari")
+    Dipakai sebagai callback `on_change`: Streamlit mengirim isi kolom teks
+    saat pengguna menekan Enter, jadi tabel langsung tersaring. Bila sedang di
+    halaman Data Mahasiswa, halaman itu yang disegarkan; selain itu pindah ke
+    Riwayat — persis perilaku on_search decide.py.
+    """
+    go("students" if st.session_state.get("menu") == "students" else "history")
 
-        low = db.count_low()
-        with st.popover(f"⚑  Notifikasi ({low})", use_container_width=True,
+
+def topbar(db):
+    """Bilah atas halaman (padanan build_topbar() decide.py).
+
+    Kiri: kotak pencarian berikon ⌕ dengan hint "Enter untuk cari" rata kanan
+    (padanan lbl(sin, "Enter untuk cari", ...).pack(side="right")).
+    Lalu tombol notifikasi pink berisi jumlah skor di bawah 55, dan kartu
+    profil (avatar + nama + "Mahasiswa"). Di bawah kartu profil ada tautan kecil
+    "Keluar" karena versi web tetap harus punya jalan keluar — aplikasi desktop
+    cukup ditutup jendelanya.
+    """
+    user = st.session_state.user or {}
+
+    col_search, col_notif, col_profile = st.columns([7.7, 0.8, 1.5])
+
+    with col_search:
+        st.text_input("cari", key="search", label_visibility="collapsed",
+                      placeholder="", on_change=_submit_search)
+
+    with col_notif:
+        with st.popover(f"⚑  {db.count_low()}", use_container_width=True,
                         key="notif"):
             low_sims = [s for s in db.list_simulations() if s["score"] < 55]
             if not low_sims:
@@ -1651,17 +1741,47 @@ def show_app(db):
                 for s in low_sims[-8:]:
                     st.write(f"{s['nama']} — {s['organisasi']} ({s['score']})")
 
+    with col_profile:
         with card("flat_profile"):
             st.markdown(profile_html(user), unsafe_allow_html=True)
-        with btn_zone("keluar", "white"):
-            if st.button("Keluar", use_container_width=True):
+        # Tautan kecil di bawah kartu profil (versi web harus punya jalan
+        # keluar; aplikasi desktop cukup ditutup jendelanya).
+        with btn_zone("topbar_keluar", "link"):
+            if st.button("Keluar", key="keluar", use_container_width=True):
                 st.session_state.user = None
                 st.session_state.auth_page = "welcome"
                 st.rerun()
 
-        st.markdown("---")
+
+def show_app(db):
+    # Sinkronkan pilihan radio sidebar dengan navigasi lewat tombol.
+    # WAJIB dipasang SEBELUM widget `key="nav"` dibuat (lihat go()): menulis
+    # nilai widget setelah widgetnya instan akan memunculkan
+    # StreamlitWidgetAlreadyInstantiatedError di Streamlit versi baru.
+    pending = st.session_state.pending_nav
+    if pending is not None:
+        st.session_state.nav = pending
+        st.session_state.pending_nav = None
+    # Buang pilihan baris tabel bila diminta (halaman menandai `clear_pick`
+    # setelah tombol HAPUS/BERSIHKAN diklik). WAJIB di sini — sebelum widget
+    # pemilih baris dibuat oleh dispatch() — karena Streamlit menolak penulisan
+    # state widget setelah widgetnya instan pada run yang sama
+    # (StreamlitWidgetAlreadyInstantiatedError).
+    if st.session_state.clear_pick:
+        st.session_state.clear_pick = False
+        st.session_state.picked_student = None
+        st.session_state.pick_student = None
+        st.session_state.picked_sim = None
+        st.session_state.pick_sim = None
+    with st.sidebar:
+        collapsed = st.session_state.collapsed
+        st.markdown(logo_html(34, icon_only=collapsed), unsafe_allow_html=True)
+        choice = st.radio("NAVIGASI", NAV_LABELS, key="nav")
+        st.session_state.menu = NAV_KEYS[NAV_LABELS.index(choice)]
+
+        # Kartu Tips Keputusan (khusus aplikasi desktop decide.py) hanya tampil
+        # saat sidebar terbuka, sama seperti `if not self.collapsed` decide.py.
         if not collapsed:
-            # Kartu Tips Keputusan (khusus aplikasi desktop decide.py).
             with card("yellow_tips"):
                 st.markdown(tips_html(), unsafe_allow_html=True)
                 with btn_zone("tips", "white"):
@@ -1678,6 +1798,8 @@ def show_app(db):
                          use_container_width=True):
                 toggle_sidebar()
 
+    # Bilah atas (cari · notifikasi · profil) lalu isi halaman.
+    topbar(db)
     dispatch(db)
 
 
@@ -1812,42 +1934,48 @@ def page_simulation(db):
     page_header("Decision Lab", "Simulator Keputusan",
                 "Analisis kesiapanmu sebelum bergabung dalam organisasi kampus.")
 
-    left, right = st.columns([3, 2])
+    # Formulir isian + panel panduan: kolom isian lebar, panel panduan sempit
+    # di kanan (padanan grid columnconfigure(1, minsize=320) di decide.py).
+    left, right = st.columns([3, 1])
     with left:
         with card("sim_form"):
             st.markdown('<div class="nb-eyebrow">01  |  Informasi Mahasiswa</div>',
                         unsafe_allow_html=True)
             with st.form("sim_form"):
-                # Isian "NAMA ORGANISASI" dihapus (permintaan pengguna): cukup
-                # satu isian organisasi. Kolom `organisasi` di database diisi
-                # dari MINAT ORGANISASI supaya tabel riwayat, ekspor CSV, dan
-                # laporan per organisasi tetap berisi (lihat `record` di bagian
-                # bawah fungsi ini).
-                i1, i2, i3 = st.columns(3)
+                # Dua kolom isian sebaris: NAMA MAHASISWA | NIM, lalu
+                # MINAT ORGANISASI | NAMA ORGANISASI (padanan grid 2x2
+                # page_simulation decide.py — isian NAMA ORGANISASI kembali
+                # seperti aplikasi desktop dan dipakai untuk kolom `organisasi`).
+                i1, i2 = st.columns(2)
                 nama = i1.text_input("NAMA MAHASISWA")
                 nim = i2.text_input("NIM")
+                i3, i4 = st.columns(2)
                 minat = i3.text_input("MINAT ORGANISASI")
+                organisasi = i4.text_input("NAMA ORGANISASI")
                 st.markdown(
                     '<div class="nb-eyebrow" style="margin-top:12px;">'
                     "02  |  Penilaian Kesiapan</div>",
                     unsafe_allow_html=True,
                 )
-                c3, c4, c5 = st.columns(3)
-                waktu = c3.number_input("WAKTU LUANG / MINGGU (JAM)",
+                p1, p2 = st.columns(2)
+                waktu = p1.number_input("WAKTU LUANG PER MINGGU (JAM)",
                                         min_value=0, step=1, value=0)
-                beban = c4.selectbox("BEBAN AKADEMIK",
+                beban = p2.selectbox("BEBAN AKADEMIK",
                                      ["Ringan", "Sedang", "Berat"])
-                jam = c5.number_input("JAM ORGANISASI / MINGGU",
+                p3, _spare = st.columns(2)
+                jam = p3.number_input("JAM KEGIATAN ORGANISASI PER MINGGU",
                                       min_value=0, step=1, value=0)
-                submitted = st.form_submit_button("ANALISIS KEPUTUSAN   →",
-                                                  use_container_width=True)
+                # Tombol rata kanan (padanan grid(sticky="e") di decide.py).
+                _gap, sub = st.columns([2, 1])
+                submitted = sub.form_submit_button("ANALISIS KEPUTUSAN   →",
+                                                   use_container_width=True)
             if submitted:
                 try:
                     nama = nama.strip()
                     nim = nim.strip()
                     minat = minat.strip()
-                    organisasi = minat     # nama organisasi = minat organisasi
-                    if not all([nama, nim, minat]):
+                    organisasi = organisasi.strip()
+                    if not all([nama, nim, minat, organisasi]):
                         raise ValueError(
                             "Semua informasi mahasiswa harus diisi."
                         )
@@ -1958,114 +2086,209 @@ def show_result(record):
 # HALAMAN: DATA MAHASISWA (CRUD)
 # ==================================================
 
+def _pick_student():
+    """Baris mahasiswa yang dipilih -> isian form (padanan load_selected)."""
+    row = st.session_state.get("student_index", {}).get(
+        st.session_state.get("pick_student"))
+    st.session_state.picked_student = dict(row) if row else None
+    # Kunci isian digeser supaya nilainya diganti dengan data baris terpilih.
+    st.session_state.form_reset += 1
+
+
 def page_students(db):
     page_header("Database Management", "Data Mahasiswa",
                 f"Tambah, lihat, edit, dan hapus data mahasiswa "
                 f"(tersimpan di {db.mode}).")
 
-    left, right = st.columns([1, 2])
-    with left:
-        with card("add_student"):
-            st.markdown(card_title("Tambah Mahasiswa"), unsafe_allow_html=True)
-            # Kunci kolom digeser oleh BERSIHKAN agar formulir mulai kosong
-            # (padanan clear_form() di decide.py) tanpa menulis session_state
-            # milik widget pada run yang sama.
-            reset = st.session_state.form_reset
-            with st.form("add_student", clear_on_submit=True):
-                nama = st.text_input("NAMA", key=f"nama_{reset}")
-                nim = st.text_input("NIM", key=f"nim_{reset}")
-                prodi = st.text_input("PROGRAM STUDI", key=f"prodi_{reset}")
-                add_ok = st.form_submit_button("+ TAMBAH",
-                                               use_container_width=True)
-            if add_ok:
-                if not all([nama.strip(), nim.strip(), prodi.strip()]):
-                    st.warning("Lengkapi semua kolom.")
-                else:
-                    good, msg = db.add_student(nama.strip(), nim.strip(),
-                                               prodi.strip())
-                    if good:
-                        st.success(msg)
-                        st.rerun()
-                    else:
-                        st.warning(msg)
+    # Perintah membuang pilihan baris dipasang di show_app SEBELUM widget
+    # pemilih baris dibuat (lihat komentar di show_app).
+
+    students = db.list_students()
+    # Peta id -> baris untuk label pemilih baris (dipakai juga oleh callback).
+    st.session_state.student_index = {s["id"]: s for s in students}
+    rows_by_id = {s["id"]: s for s in students}
+    picked = st.session_state.picked_student or {}
+    reset = st.session_state.form_reset
+
+    def student_label(row_id):
+        """Label opsi pemilih baris (`— pilih baris —` = tidak memilih).
+
+        Ditulis sebagai closure atas `rows_by_id` (bukan membaca session_state)
+        supaya labelnya tetap bisa dihitung di luar run skrip, mis. oleh AppTest
+        yang memakai `format_func` untuk menghitung indeks pilihan.
+        """
+        if row_id is None:
+            return "— pilih baris —"
+        row = rows_by_id.get(row_id)
+        if not row:
+            return str(row_id)
+        return "{} — {}".format(row["nama"], row["nim"])
+
+    with card("add_student"):
+        # Isian sebaris lalu deretan tombol kecil (padanan page_students
+        # decide.py: tiga kolom isian di atas, tombol + TAMBAH / EDIT / HAPUS /
+        # BERSIHKAN kecil dan rata kiri di bawahnya).
+        c1, c2, c3 = st.columns(3)
+        nama = c1.text_input("NAMA", value=picked.get("nama", ""),
+                             key=f"nama_{reset}")
+        nim = c2.text_input("NIM", value=picked.get("nim", ""),
+                            key=f"nim_{reset}")
+        prodi = c3.text_input("PROGRAM STUDI", value=picked.get("prodi", ""),
+                              key=f"prodi_{reset}")
+        b1, b2, b3, b4, _spare = st.columns([1, 0.65, 0.75, 1.1, 2.5])
+        with b1:
+            with btn_zone("add", "mint"):
+                add_ok = st.button("+ TAMBAH")
+        with b2:
+            with btn_zone("edit", "yellow"):
+                edit_ok = st.button("EDIT")
+        with b3:
+            with btn_zone("del", "pink"):
+                del_ok = st.button("HAPUS")
+        with b4:
             with btn_zone("bersihkan", "blue"):
-                if st.button("BERSIHKAN", use_container_width=True):
-                    st.session_state.form_reset += 1
-                    st.rerun()
+                clear_ok = st.button("BERSIHKAN")
 
-    with right:
-        students = db.list_students()
-        q = st.session_state.get("search", "").strip().lower()
-        shown = [s for s in students
-                 if not q or q in (s["nama"] + s["nim"] + s["prodi"]).lower()]
-        with card("list_students"):
-            st.markdown(
-                card_title("Daftar Mahasiswa",
-                           f"{len(shown)} dari {len(students)}"),
-                unsafe_allow_html=True,
-            )
-            st.markdown(
-                nb_table(["Nama Mahasiswa", "NIM", "Program Studi"],
-                         [[s["nama"], s["nim"], s["prodi"]] for s in shown],
-                         "Belum ada data mahasiswa."),
-                unsafe_allow_html=True,
-            )
+    if add_ok:
+        if not all([nama.strip(), nim.strip(), prodi.strip()]):
+            st.warning("Lengkapi semua kolom.")
+        else:
+            good, msg = db.add_student(nama.strip(), nim.strip(),
+                                       prodi.strip())
+            if good:
+                # Isian dikosongkan lagi (padanan clear_form() decide.py).
+                st.session_state.clear_pick = True
+                st.session_state.form_reset += 1
+                st.success(msg)
+                st.rerun()
+            else:
+                st.warning(msg)
+    if edit_ok:
+        if not picked:
+            st.warning("Pilih data mahasiswa yang akan diedit dahulu.")
+        elif not all([nama.strip(), nim.strip(), prodi.strip()]):
+            st.warning("Lengkapi semua kolom.")
+        else:
+            good, msg = db.update_student(picked["id"], nama.strip(),
+                                          nim.strip(), prodi.strip())
+            if good:
+                st.session_state.form_reset += 1
+                st.session_state.picked_student = {
+                    "id": picked["id"], "nama": nama.strip(),
+                    "nim": nim.strip(), "prodi": prodi.strip()}
+                st.success(msg)
+                st.rerun()
+            else:
+                st.warning(msg)
+    if del_ok:
+        if not picked:
+            st.warning("Pilih data mahasiswa yang akan dihapus dahulu.")
+        else:
+            db.delete_student(picked["id"])
+            st.session_state.clear_pick = True
+            st.session_state.form_reset += 1
+            st.success("Data mahasiswa dihapus.")
+            st.rerun()
+    if clear_ok:
+        st.session_state.clear_pick = True
+        st.session_state.form_reset += 1
+        st.rerun()
 
+    students = db.list_students()
+    q = st.session_state.get("search", "").strip().lower()
+    shown = [s for s in students
+             if not q or q in (s["nama"] + s["nim"] + s["prodi"]).lower()]
+    with card("list_students"):
+        # Streamlit tidak bisa mengklik baris tabel HTML seperti Treeview
+        # decide.py, jadi baris dipilih lewat pemilih kecil yang hanya muncul
+        # bila sudah ada data (halaman tanpa data tampil seperti tabel kosong
+        # decide.py: hanya bingkai + keterangan).
         if students:
-            with card("edit_student"):
-                st.markdown(card_title("Edit / Hapus"), unsafe_allow_html=True)
-                options = {f"{s['nama']} — {s['nim']}": s for s in students}
-                pick = st.selectbox("Pilih mahasiswa", list(options.keys()))
-                sel = options[pick]
-                with st.form("edit_student"):
-                    e_nama = st.text_input("NAMA", value=sel["nama"])
-                    e_nim = st.text_input("NIM", value=sel["nim"])
-                    e_prodi = st.text_input("PROGRAM STUDI", value=sel["prodi"])
-                    edit_ok = st.form_submit_button("SIMPAN PERUBAHAN",
-                                                    use_container_width=True)
-                if edit_ok:
-                    if not all([e_nama.strip(), e_nim.strip(), e_prodi.strip()]):
-                        st.warning("Lengkapi semua kolom.")
-                    else:
-                        good, msg = db.update_student(
-                            sel["id"], e_nama.strip(), e_nim.strip(),
-                            e_prodi.strip())
-                        if good:
-                            st.success(msg)
-                            st.rerun()
-                        else:
-                            st.warning(msg)
-                with btn_zone("hapus", "pink"):
-                    if st.button("HAPUS MAHASISWA INI",
-                                 use_container_width=True):
-                        db.delete_student(sel["id"])
-                        st.success("Data mahasiswa dihapus.")
-                        st.rerun()
+            p1, _spare = st.columns([1, 2])
+            with p1:
+                st.selectbox("Pilih baris",
+                             [None] + [s["id"] for s in students],
+                             format_func=student_label, key="pick_student",
+                             label_visibility="collapsed",
+                             on_change=_pick_student)
+        st.markdown(
+            nb_table(["Nama Mahasiswa", "NIM", "Program Studi"],
+                     [[s["nama"], s["nim"], s["prodi"]] for s in shown],
+                     "Belum ada data mahasiswa."),
+            unsafe_allow_html=True,
+        )
 
 
 # ==================================================
 # HALAMAN: RIWAYAT
 # ==================================================
 
-def page_history(db):
-    page_header("Simulation Records", "Riwayat Simulasi",
-                "Semua hasil simulasi yang dilakukan.")
+def _pick_sim():
+    """Baris riwayat yang dipilih -> disimpan untuk tombol HAPUS TERPILIH."""
+    row = st.session_state.get("sim_index", {}).get(
+        st.session_state.get("pick_sim"))
+    st.session_state.picked_sim = dict(row) if row else None
 
+
+def page_history(db):
     sims = list(reversed(db.list_simulations()))
     q = st.session_state.get("search", "").strip().lower()
     rows = [s for s in sims
             if not q or q in (s["nama"] + s["nim"] + s["organisasi"]).lower()]
+    rows_by_id = {s["id"]: s for s in sims}
+    st.session_state.sim_index = rows_by_id
 
-    head, tools = st.columns([3, 1])
+    def sim_label(row_id):
+        """Label opsi pemilih baris (`— pilih baris —` = tidak memilih).
+
+        Closure atas `rows_by_id` (bukan session_state) supaya AppTest tetap
+        bisa menghitung indeks pilihan lewat format_func.
+        """
+        if row_id is None:
+            return "— pilih baris —"
+        row = rows_by_id.get(row_id)
+        if not row:
+            return str(row_id)
+        return "#{} · {} · {} ({})".format(row["id"], row["nama"],
+                                           row["organisasi"], row["score"])
+
+    # Judul halaman di kiri, tombol EKSPOR CSV + HAPUS TERPILIH kecil di kanan
+    # (padanan page_history decide.py).
+    head, tools = st.columns([2.2, 1.3])
+    with head:
+        page_header("Simulation Records", "Riwayat Simulasi",
+                    "Semua hasil simulasi yang dilakukan.")
     with tools:
-        if sims:
-            # Ekspor seluruh riwayat (padanan export() di decide.py).
+        st.markdown('<div style="height:26px;"></div>', unsafe_allow_html=True)
+        t1, t2 = st.columns([0.85, 1.15])
+        with t1:
+            # Ekspor seluruh riwayat (padanan export() decide.py); tombol tetap
+            # tampil walau riwayat kosong, sama seperti aplikasi desktop.
             with btn_zone("ekspor", "mint"):
                 st.download_button("EKSPOR CSV", riwayat_csv(sims),
-                                   "riwayat_decide.csv", "text/csv",
-                                   use_container_width=True)
+                                   "riwayat_decide.csv", "text/csv")
+        with t2:
+            with btn_zone("hapus_terpilih", "pink"):
+                hapus_ok = st.button("HAPUS TERPILIH")
+
+    if hapus_ok:
+        if not st.session_state.picked_sim:
+            st.warning("Pilih data yang dihapus.")
+        else:
+            db.delete_simulation(st.session_state.picked_sim["id"])
+            st.session_state.clear_pick = True
+            st.success("Riwayat simulasi dihapus.")
+            st.rerun()
 
     with card("history_table"):
+        # Pemilih baris hanya muncul bila ada data (pengganti klik baris
+        # Treeview decide.py yang tidak ada padanannya di tabel HTML).
+        if sims:
+            p1, _spare = st.columns([1, 2])
+            with p1:
+                st.selectbox("Pilih baris", [None] + [s["id"] for s in sims],
+                             format_func=sim_label, key="pick_sim",
+                             label_visibility="collapsed", on_change=_pick_sim)
         st.markdown(
             nb_table(["Mahasiswa", "NIM", "Organisasi", "Skor",
                       "Rekomendasi", "Tanggal"],
@@ -2074,18 +2297,6 @@ def page_history(db):
                      "Belum ada data simulasi."),
             unsafe_allow_html=True,
         )
-
-    if rows:
-        with card("history_delete"):
-            st.markdown(card_title("Hapus Riwayat"), unsafe_allow_html=True)
-            opts = {f"#{s['id']} · {s['nama']} · {s['organisasi']} ({s['score']})":
-                    s["id"] for s in rows}
-            pick = st.selectbox("Pilih riwayat", list(opts.keys()))
-            with btn_zone("hapus_riwayat", "pink"):
-                if st.button("HAPUS TERPILIH", use_container_width=True):
-                    db.delete_simulation(opts[pick])
-                    st.success("Riwayat simulasi dihapus.")
-                    st.rerun()
 
 
 # ==================================================
@@ -2149,18 +2360,6 @@ def page_settings(db):
 
     c1, c2 = st.columns(2)
     with c1:
-        with card("about"):
-            st.markdown(logo_html(46, center=True), unsafe_allow_html=True)
-            st.markdown(
-                "<div style='text-align:center;margin-top:10px;'>"
-                "Simulator Keputusan Mahasiswa<br>"
-                "<b>Every choice creates a different path.</b><br>"
-                "<span class='nb-sub'>Version 2.0 · Streamlit Web App</span><br>"
-                f"<span class='nb-sub'>Login sebagai: "
-                f"{st.session_state.user.get('email') or '-'}</span>"
-                "</div>",
-                unsafe_allow_html=True,
-            )
         with card("storage"):
             st.markdown(card_title("Penyimpanan Data"), unsafe_allow_html=True)
             st.markdown(f"Mode: **{db.mode}**")

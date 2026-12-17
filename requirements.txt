@@ -1,4 +1,4 @@
-# Dipatok ke versi yang sudah diuji: uji regresi 98 lulus / 0 gagal pada
+# Dipatok ke versi yang sudah diuji: uji regresi 111 lulus / 0 gagal pada
 # Streamlit 1.68.0 (pandas 3.0.2, altair 6.1.0) dan 1.57.0.
 # Jangan kembali ke "streamlit>=1.40": Streamlit Cloud akan memasang versi
 # terbaru otomatis, dan perubahan perilaku widget/session_state di versi baru
